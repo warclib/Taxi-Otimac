@@ -455,7 +455,7 @@ function reconectarViaje(id) {
       document.getElementById('status-viaje').innerText = "🚨 EL TAXI ESTÁ AFUERA";
       if (!vozLlegadaActivada) { avisarConVoz("Tu taxi ha llegado."); vozLlegadaActivada = true; }
     } else if (v.estado === 'en_curso') {
-      document.getElementById('status-viaje').innerText = "🚕 VIAJE EN CURSO";
+      document.getElementById('status-viaje').innerText = "\uD83D\uDE97 CHOFER EN CAMINO";
     } else if (v.estado === 'esperando' && !v.chofer) {
       document.getElementById('status-viaje').innerHTML = '<span class="buscando-wrap"><span class="buscando-orbe"></span><span class="buscando-orbe"></span><span class="buscando-orbe"></span></span> Buscando chofer';
     }
@@ -465,8 +465,27 @@ function reconectarViaje(id) {
       document.getElementById('cardChofer').style.display = 'block'; document.getElementById('infoChofer').innerHTML = `<b>${v.chofer.nombre}</b> en camino<br><small style="color:var(--text-dim);">Unidad: ${v.chofer.economico}</small>`;
       if (v.estado === 'esperando' || v.estado === 'aceptado') { document.getElementById('status-viaje').innerText = "🚗 CHOFER EN CAMINO"; }
       if (markerChofer) markerChofer.setLatLng([v.chofer.lat, v.chofer.lon]); else markerChofer = L.marker([v.chofer.lat, v.chofer.lon], {icon: iconoTaxiVio}).addTo(map);
+      ultimoViaje = v; evaluarSenalChofer(v);
     }
   });
+}
+
+var ultimoViaje = null, offsetServidor = 0;
+database.ref('.info/serverTimeOffset').on('value', function(s){ offsetServidor = s.val() || 0; });
+setInterval(function(){ if (ultimoViaje) evaluarSenalChofer(ultimoViaje); }, 10000);
+
+function evaluarSenalChofer(v) {
+  if (!v || !v.chofer || isNaN(v.chofer.lat)) return;
+  if (v.estado === 'chofer_llego') { if (markerChofer) markerChofer.setOpacity(1); return; }
+  var edad = v.chofer.ts ? Math.max(0, (Date.now() + offsetServidor) - v.chofer.ts) : 0;
+  var perdida = v.chofer.sin_senal === true || edad > 120000;
+  if (!perdida) { if (markerChofer) markerChofer.setOpacity(1); return; }
+  if (markerChofer) markerChofer.setOpacity(0.5);
+  var st = document.getElementById('status-viaje');
+  var dist = (markerCliente && markerChofer) ? markerChofer.getLatLng().distanceTo(markerCliente.getLatLng()) : null;
+  var min = Math.max(1, Math.round(edad / 60000));
+  if (dist !== null && dist < 500) { st.innerText = "\uD83D\uDCE1 Tu chofer est\u00E1 muy cerca (perdi\u00F3 se\u00F1al)"; }
+  else { st.innerText = "\uD83D\uDCE1 El chofer perdi\u00F3 se\u00F1al \u00B7 \u00FAltima posici\u00F3n hace " + min + " min"; }
 }
 
 function abrirModalCalificacion() {
