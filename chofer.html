@@ -331,7 +331,7 @@ function iniciarGPS() {
       if (markerCliente) {
         var d = markerChofer.getLatLng().distanceTo(markerCliente.getLatLng());
         pintarDistancia(d);
-        if (d < 120 && !avisoLlegadaEnviado) { avisoLlegadaEnviado = true; avisarConVoz("llegaste con el pasajero."); database.ref('viajes/' + idViajeActivo).update({ estado: 'chofer_llego' }); pintarLlegue(); }
+        if (d < 120 && !avisoLlegadaEnviado) { avisoLlegadaEnviado = true; avisarConVoz("llegaste con el pasajero."); database.ref('viajes/' + idViajeActivo).update({ estado: 'chofer_llego', llegada_ts: Date.now() + serverTimeOffset }); pintarLlegue(); }
       }
     }
   }, null, { enableHighAccuracy: true });
@@ -378,6 +378,7 @@ function renderizarListaPedidos(pedidos) {
           <div style="font-size:22px; font-weight:700;">${escaparHtml(v.nombre_cliente || 'Cliente')}</div>
           <div class="sub"><b style="color:var(--texto);">★ ${est}</b>  ·  ${v.cliente_historial || 0} viajes</div>
           ${verif ? '<div class="verif">✓ Número verificado</div>' : ''}
+          ${(v.cliente_cancelaciones || 0) > 0 ? `<div class="verif" style="color:var(--rojo);">⚠ ${v.cliente_cancelaciones} ${v.cliente_cancelaciones == 1 ? 'cancelación tardía' : 'cancelaciones tardías'}</div>` : ''}
         </div>
         <div style="text-align:right;"><div style="font-size:22px; font-weight:700;">${km} km</div><div class="sub" style="font-size:12px;">en línea recta</div></div>
       </div>
@@ -431,6 +432,7 @@ function aceptarViaje(id) {
   database.ref('viajes/' + id).transaction(v => {
     if (v === null || v.estado !== 'esperando') return;
     v.estado = 'en_curso';
+    v.aceptado_ts = Date.now() + serverTimeOffset;
     v.chofer = { nombre: localStorage.getItem("choferNombre"), economico: localStorage.getItem("choferEco"), lat: markerChofer.getLatLng().lat, lon: markerChofer.getLatLng().lng, ts: Date.now() + serverTimeOffset };
     return v;
   }, (error, committed, snap) => {
@@ -458,9 +460,10 @@ function reconectarViajeChofer(id) {
   database.ref('viajes/' + id + '/estado').on('value', s => {
     if (idViajeActivo !== id) return;
     var e = s.val();
-    if (e === null || e === 'cancelado_por_cliente') {
+    if (e === null || e === 'cancelado_por_cliente' || e === 'cancelado_tarde') {
       database.ref('viajes/' + id + '/estado').off();
-      if (e === 'cancelado_por_cliente' || e === null) { avisarConVoz("el pasajero canceló el viaje."); mostrarAviso("El pasajero canceló el viaje", "error"); }
+      avisarConVoz("el pasajero canceló el viaje.");
+      mostrarAviso(e === 'cancelado_tarde' ? "El pasajero canceló (cancelación tardía registrada)" : "El pasajero canceló el viaje", "error");
       salirDeViaje();
     }
   });
@@ -468,24 +471,38 @@ function reconectarViajeChofer(id) {
 function dibujarInterfazYRuta(lat, lon, id) {
   var v = datosViaje || {};
   var ref = String(v.referencia || '').trim();
+  var verif = String(v.cliente_uid || '').startsWith('tel_');
+  var extra = [v.cliente_estrellas ? '★ ' + parseFloat(v.cliente_estrellas).toFixed(1) : '', verif ? '✓ Verificado' : ''].filter(Boolean).join('  ·  ');
+  destinoNav = [lat, lon];
   $('go').style.display = 'none';
   $('interfaz').innerHTML = `
-    <div class="fila"><span id="punto-viaje" class="punto" style="background:var(--azul);"></span><span id="txt-recoger" class="sub" style="margin:0 0 0 8px; font-weight:500;">Recoger a</span></div>
-    <div style="font-size:24px; font-weight:700;">${escaparHtml(v.nombre_cliente || 'Cliente')}</div>
-    ${ref ? `<div style="font-size:15px; font-weight:500;">Referencia: ${escaparHtml(ref)}</div>` : ''}
-    <div id="dist-viaje" style="font-size:15px; font-weight:600; margin-top:4px;"></div>
-    <div id="contacto-cliente" class="dos" style="display:none;"></div>
-    <div class="dos" style="margin-top:6px;">
-      <button class="btn gris" onclick="window.open('https://waze.com/ul?ll=${lat},${lon}&navigate=yes')">Waze</button>
-      <button class="btn gris" onclick="window.open('https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving')">Google Maps</button>
+    <div class="fila">
+      <div class="sidebar-avatar" style="width:52px;height:52px;font-size:22px;flex-shrink:0;">${escaparHtml(String(v.nombre_cliente || '?').trim().charAt(0).toUpperCase())}</div>
+      <div style="flex:1; min-width:0; margin-left:12px;">
+        <div style="font-size:20px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escaparHtml(v.nombre_cliente || 'Cliente')}</div>
+        ${extra ? `<div class="sub" style="font-size:13px; font-weight:500;">${extra}</div>` : ''}
+      </div>
+      <div id="contacto-cliente" style="display:none; gap:8px;"></div>
     </div>
-    <button class="btn verde" id="btn-llegue" onclick="yaLlegue()">Ya llegué</button>
-    <button class="btn" onclick="terminarViaje('${id}')">Finalizar servicio</button>`;
+    ${ref ? `<div style="font-size:15px; font-weight:500; margin-top:10px;">“${escaparHtml(ref)}”</div>` : ''}
+    <div style="height:1px; background:var(--borde); margin:14px 0;"></div>
+    <div class="fila">
+      <span id="punto-viaje" class="punto" style="background:var(--azul);"></span>
+      <span id="txt-estado-viaje" style="margin-left:8px; font-size:15px; font-weight:600; flex:1;">Recoger al pasajero</span>
+      <span id="txt-espera" class="sub" style="font-size:15px; font-weight:600; margin:0;"></span>
+    </div>
+    <div class="dos" id="acciones-camino" style="margin-top:4px;">
+      <button class="btn gris" onclick="abrirNavegar()">Navegar</button>
+      <button class="btn verde" onclick="yaLlegue()">Ya llegué</button>
+    </div>
+    <button class="btn" onclick="terminarViaje('${id}')">Finalizar servicio</button>
+    <button class="link" id="btn-nosalio" style="display:none; font-weight:600;" disabled onclick="pedirNoSalio('${id}')">El pasajero no salió</button>`;
   if (avisoLlegadaEnviado) pintarLlegue();
   database.ref('viajes/' + id + '/cliente_tel').once('value', s => {
     var tel = String(s.val() || '').replace(/\D/g, '').slice(-10);
     var c = $('contacto-cliente'); if (!c || tel.length !== 10) return;
-    c.innerHTML = `<button class="btn azul" onclick="location.href='tel:+52${tel}'">Llamar</button><button class="btn wa" onclick="window.open('https://wa.me/52${tel}')">WhatsApp</button>`;
+    c.innerHTML = `<button class="circulo" style="box-shadow:none; background:var(--gris); width:48px; height:48px;" onclick="location.href='tel:+52${tel}'">📞</button>
+      <button class="circulo" style="box-shadow:none; background:var(--gris); width:48px; height:48px;" onclick="window.open('https://wa.me/52${tel}')">💬</button>`;
     c.style.display = 'flex';
   });
   if (markerCliente) map.removeLayer(markerCliente);
@@ -495,25 +512,64 @@ function dibujarInterfazYRuta(lat, lon, id) {
   if (markerChofer) pintarDistancia(markerChofer.getLatLng().distanceTo(markerCliente.getLatLng()));
   ajustarControles();
 }
+var destinoNav = null;
+function abrirNavegar() {
+  var ultima = localStorage.getItem('appNav') || 'waze';
+  var ops = ultima === 'waze' ? [['waze', 'Waze'], ['maps', 'Google Maps']] : [['maps', 'Google Maps'], ['waze', 'Waze']];
+  abrirModal(`<div class="modal-title">Navegar con</div>` + ops.map((o, i) =>
+    `<button class="modal-btn${i === 0 ? ' btn-primario' : ''}" onclick="navegarCon('${o[0]}')">${o[1]}${i === 0 ? '  ·  la última que usaste' : ''}</button>`).join('') +
+    `<button class="link" onclick="cerrarModal()">Cancelar</button>`);
+}
+function navegarCon(app) {
+  cerrarModal(); localStorage.setItem('appNav', app);
+  if (!destinoNav) return;
+  var la = destinoNav[0], lo = destinoNav[1];
+  window.open(app === 'waze' ? `https://waze.com/ul?ll=${la},${lo}&navigate=yes` : `https://www.google.com/maps/dir/?api=1&destination=${la},${lo}&travelmode=driving`);
+}
 function pintarDistancia(m) {
-  var el = $('dist-viaje'); if (!el || avisoLlegadaEnviado) return;
-  var km = m / 1000; el.innerText = km.toFixed(1) + ' km  ·  ~' + Math.max(1, Math.round(km / 25 * 60)) + ' min';
+  var el = $('txt-estado-viaje'); if (!el || avisoLlegadaEnviado) return;
+  var km = m / 1000; el.innerText = 'Recoger al pasajero  ·  ' + km.toFixed(1) + ' km  ·  ~' + Math.max(1, Math.round(km / 25 * 60)) + ' min';
 }
 function pintarLlegue() {
   if ($('punto-viaje')) $('punto-viaje').style.background = 'var(--verde)';
-  if ($('txt-recoger')) $('txt-recoger').innerText = 'Llegaste';
-  if ($('btn-llegue')) $('btn-llegue').style.display = 'none';
-  if ($('dist-viaje')) $('dist-viaje').innerText = '';
+  if ($('txt-estado-viaje')) $('txt-estado-viaje').innerText = 'Llegaste  ·  esperando al pasajero';
+  if ($('acciones-camino')) $('acciones-camino').style.display = 'none';
+  if ($('btn-nosalio')) $('btn-nosalio').style.display = 'block';
+  if (!llegadaMs) llegadaMs = (datosViaje && datosViaje.llegada_ts) ? datosViaje.llegada_ts - serverTimeOffset : Date.now();
+  ajustarControles();
 }
-function yaLlegue() { avisoLlegadaEnviado = true; database.ref('viajes/' + idViajeActivo).update({ estado: 'chofer_llego' }); pintarLlegue(); vibrar(60); }
+function yaLlegue() { avisoLlegadaEnviado = true; database.ref('viajes/' + idViajeActivo).update({ estado: 'chofer_llego', llegada_ts: Date.now() + serverTimeOffset }); pintarLlegue(); vibrar(60); }
 function salirDeViaje() {
-  idViajeActivo = null; datosViaje = null; localStorage.removeItem("idViajeChoferActivo");
+  idViajeActivo = null; datosViaje = null; llegadaMs = null; localStorage.removeItem("idViajeChoferActivo");
   if (lineaRuta) { map.removeLayer(lineaRuta); lineaRuta = null; }
   if (markerCliente) { map.removeLayer(markerCliente); markerCliente = null; }
   $('interfaz').innerHTML = `<div id="panel-offline" style="display:none;"><p class="titulo">Estás fuera de línea</p><p class="sub">Toca GO para empezar a recibir viajes.</p></div>
     <div id="panel-online"><div class="fila" style="margin-bottom:4px;"><p class="titulo" style="flex:1;" id="titulo-panel">Buscando viajes</p>
     <button class="link" style="margin:0; padding:8px 0; color:var(--rojo); font-weight:600;" onclick="desconectar()">Desconectarse</button></div><div id="lista-pedidos"></div></div>`;
   sigueMapa = true; recentrar(); pintarEstado(); if (trabajando) escucharPedidos();
+}
+
+/* ===== EL PASAJERO NO SALIÓ (después de 3 min de espera) ===== */
+var llegadaMs = null, ESPERA_NO_SALIO = 180000;
+setInterval(() => {
+  var b = $('btn-nosalio'); if (!b || !llegadaMs) return;
+  var mmss = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+  if ($('txt-espera')) $('txt-espera').innerText = mmss(Date.now() - llegadaMs);
+  var falta = ESPERA_NO_SALIO - (Date.now() - llegadaMs);
+  if (falta > 0) { b.disabled = true; b.style.color = 'var(--tenue)'; b.innerText = 'El pasajero no salió  ·  disponible en ' + mmss(falta); }
+  else { b.disabled = false; b.style.color = 'var(--rojo)'; b.innerText = 'El pasajero no salió'; }
+}, 1000);
+function pedirNoSalio(id) {
+  abrirModal(`<div class="modal-title">¿El pasajero no salió?</div><p>Se termina el viaje y se le registra una cancelación tardía al pasajero.</p>
+    <button class="modal-btn btn-primario" style="background:var(--rojo); color:#fff;" onclick="confirmarNoSalio('${id}')">Sí, no salió</button>
+    <button class="modal-btn" onclick="cerrarModal()">Seguir esperando</button>`);
+}
+function confirmarNoSalio(id) {
+  cerrarModal();
+  database.ref('viajes/' + id + '/estado').off();
+  database.ref('viajes/' + id).update({ estado: 'no_salio' }).then(() => {
+    setTimeout(() => { database.ref('viajes/' + id).remove(); salirDeViaje(); mostrarAviso("Viaje terminado: el pasajero no salió"); }, 2500);
+  });
 }
 
 /* ===== FINALIZAR Y CALIFICAR AL PASAJERO ===== */
