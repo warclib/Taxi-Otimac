@@ -2,320 +2,300 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Cliente - Otimac 🚖</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Tu taxi</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0d0d0f">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest-cliente.json">
+<link rel="apple-touch-icon" href="cliente.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#0d0d0f;
-  --surface: rgba(24,22,28,0.86);
-  --surface-solid:#18161c;
-  --border: rgba(179,157,219,0.22);
-  --lav:#b39ddb;
-  --lav-dim: rgba(179,157,219,0.14);
-  --amber:#e8a870;
-  --amber-dim: rgba(232,168,112,0.16);
-  --red:#ff5c5c;
-  --text:#f2f0f5;
-  --text-dim:#8b8794;
-  --text-faint:#5a5762;
-  --font-display:'Sora', 'Segoe UI', sans-serif;
-  --font-body:'Inter', 'Segoe UI', sans-serif;
+  --azul:#276EF1; --oro:#FFB400;
+  --fondo:#F6F6F6; --cristal:#FFFFFF; --texto:#000000; --tenue:#6B6B6B; --borde:rgba(0,0,0,0.12);
+  --boton:#000000; --boton-texto:#FFFFFF; --gris:#EEEEEE; --deshab:#D0D0D0;
+  --rojo:#E11900; --verde:#05944F;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-::-webkit-scrollbar { display: none; }
-body {
-  font-family: var(--font-body); text-align: center;
-  background: var(--bg); color: var(--text); margin: 0; padding: 0;
-  overflow: hidden; height: 100vh; width: 100vw;
-  display: flex; flex-direction: column;
+html.oscuro{
+  --fondo:#000000; --cristal:#1C1C1E; --texto:#FFFFFF; --tenue:#A0A0A8; --borde:rgba(255,255,255,0.2);
+  --boton:#FFFFFF; --boton-texto:#000000; --gris:#2C2C2E; --deshab:#3A3A3C;
+  --rojo:#FF5C4D; --verde:#06C167;
 }
-#map { position: absolute; top: 0; bottom: 78px; width: 100%; z-index: 1; border: none; filter: saturate(0.7) brightness(0.92); background: #1a1820 !important; }
-#map::after{ content:''; position:absolute; inset:0; pointer-events:none; background: linear-gradient(180deg, rgba(13,13,15,0.4) 0%, rgba(13,13,15,0.02) 22%, rgba(13,13,15,0) 60%, rgba(13,13,15,0.5) 100%); }
-
-/* EFECTO VIDRIO */
-.glass-card {
-  background: var(--surface);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border);
-  border-radius: 22px; box-shadow: 0 12px 40px 0 rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.04);
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+::-webkit-scrollbar{ display:none; }
+html,body{ margin:0; height:100%; }
+body{
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background:var(--fondo); color:var(--texto); overflow:hidden;
 }
+button{ font-family:inherit; cursor:pointer; }
+input{ font-family:inherit; }
 
-#areaPedido { position: absolute; top: 22px; left: 5%; width: 90%; z-index: 10; padding: 20px 20px 18px; }
+/* MAPA */
+#map{ position:absolute; inset:0 0 calc(58px + env(safe-area-inset-bottom)) 0; z-index:1; background:var(--gris); }
+html.oscuro #map .leaflet-tile-pane{ filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }
+.leaflet-control-attribution{ display:none; }
 
-.eyebrow{ font-family: var(--font-body); font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color: var(--text-faint); font-weight:600; }
+/* BARRA INFERIOR */
+#barra{ position:fixed; left:0; right:0; bottom:0; z-index:1000; background:var(--cristal); border-top:1px solid var(--borde);
+  display:flex; padding-bottom:env(safe-area-inset-bottom); }
+#barra button{ flex:1; height:58px; background:none; border:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+  color:var(--tenue); font-size:13px; font-weight:500; }
+#barra button i{ width:24px; height:3px; border-radius:2px; background:transparent; }
+#barra button.sel{ color:var(--texto); font-weight:600; }
+#barra button.sel i{ background:var(--azul); }
 
-/* NOTIFICACIÓN INTERNA (REEMPLAZA ALERTS) */
-#notificacion {
-  position: fixed; top: -100px; left: 5%; width: 90%;
-  padding: 15px 18px; border-radius: 14px; z-index: 30000;
-  font-weight: 600; font-family: var(--font-body); font-size: 14px;
-  transition: top 0.45s cubic-bezier(.2,.9,.3,1);
-  display: flex; align-items: center; justify-content: center; gap:8px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.4);
-}
-.notif-error { background: #2a1416; color: var(--red); border: 1px solid rgba(255,92,92,0.35); }
-.notif-ok { background: #1c1826; color: var(--lav); border: 1px solid var(--border); }
+/* HOJA INFERIOR */
+#hoja{ position:fixed; left:0; right:0; bottom:calc(58px + env(safe-area-inset-bottom)); z-index:500; background:var(--cristal);
+  border-radius:20px 20px 0 0; box-shadow:0 -6px 24px rgba(0,0,0,0.12); padding:0 20px 20px; max-height:72vh; overflow-y:auto; display:none; }
+.agarre{ height:30px; display:flex; align-items:center; justify-content:center; }
+.agarre i{ width:42px; height:4px; border-radius:2px; background:var(--deshab); }
+.titulo{ font-size:24px; font-weight:700; margin:0; }
+.sub{ color:var(--tenue); font-size:14px; margin:2px 0 0; }
+.campo{ width:100%; height:54px; border-radius:8px; border:1px solid var(--deshab); background:transparent; color:var(--texto);
+  padding:0 14px; font-size:16px; outline:none; margin-top:14px; }
+.campo:focus{ border-color:var(--texto); }
+.btn{ width:100%; height:54px; border-radius:10px; border:none; background:var(--boton); color:var(--boton-texto); font-size:16px; font-weight:600; margin-top:14px; }
+.btn:disabled{ background:var(--deshab); color:var(--tenue); }
+.btn.gris{ background:var(--gris); color:var(--texto); }
+.btn.rojo{ background:var(--gris); color:var(--rojo); }
+.link{ background:none; border:none; color:var(--azul); font-size:14px; font-weight:600; padding:12px 0; }
+.link:disabled{ color:var(--tenue); }
 
-/* MODAL CONFIRMACIÓN (REEMPLAZA CONFIRMS) */
-#modal-confirmar {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(6,6,8,0.72); backdrop-filter: blur(4px);
-  z-index: 40000;
-  display: none; justify-content: center; align-items: center;
-}
-.confirmar-caja { padding: 28px 24px; width: 85%; max-width: 320px; text-align: center; }
-.confirmar-caja h3{ font-family: var(--font-display); font-weight:700; letter-spacing:-0.01em; }
+/* LUGARES GUARDADOS */
+.lugares{ display:flex; gap:8px; overflow-x:auto; margin-top:10px; padding-bottom:2px; }
+.lugar{ flex-shrink:0; display:flex; align-items:center; gap:6px; background:var(--gris); color:var(--texto); border:none; border-radius:20px; padding:9px 12px; font-size:13px; font-weight:500; }
+.lugar b{ color:var(--tenue); font-weight:400; padding-left:4px; }
+.guardar-lugar{ color:var(--azul); font-size:13px; font-weight:600; background:none; border:none; padding:8px 0 0; display:none; }
 
-/* BOTONES */
-.btn-pedido {
-  background: linear-gradient(135deg, var(--lav) 0%, #9c81c9 100%);
-  color: #14121a; border: none; padding: 19px; font-weight: 800;
-  font-family: var(--font-display);
-  border-radius: 16px; width: 100%; font-size: 15px; letter-spacing: 0.03em;
-  text-transform: uppercase; margin-top: 12px;
-  box-shadow: 0 8px 24px rgba(179,157,219,0.28);
-  transition: transform .15s ease, box-shadow .15s ease;
-}
-.btn-pedido:active{ transform: scale(0.98); }
-.btn-pedido:disabled { background: #2c2a32 !important; color: var(--text-faint) !important; box-shadow:none; }
-.btn-cancelar { background: rgba(255,92,92,0.1); color: var(--red); border: 1px solid rgba(255,92,92,0.4); padding: 13px; border-radius: 12px; width: 100%; margin-top: 10px; font-weight: 700; font-family: var(--font-body); display: none; }
-.btn-si { background: var(--red); color: #14121a; border: none; padding: 12px; border-radius: 10px; width: 45%; font-weight: 700; font-family: var(--font-body); }
-.btn-no { background: #2c2a32; color: var(--text); border: none; padding: 12px; border-radius: 10px; width: 45%; font-weight: 700; font-family: var(--font-body); }
+/* BUSCANDO */
+.ondas{ position:relative; width:70px; height:70px; margin:6px auto 6px; }
+.ondas i{ position:absolute; inset:0; border-radius:50%; background:var(--azul); opacity:0; animation:onda 2.1s infinite; }
+.ondas i:nth-child(2){ animation-delay:.7s; } .ondas i:nth-child(3){ animation-delay:1.4s; }
+.ondas b{ position:absolute; inset:24px; border-radius:50%; background:var(--azul); }
+@keyframes onda{ 0%{ transform:scale(.35); opacity:.55; } 100%{ transform:scale(1.4); opacity:0; } }
 
-/* NAV INFERIOR */
-.nav-didi {
-  position: fixed; bottom: 0; left: 0; width: 100%; height: 78px;
-  background: rgba(12,11,14,0.92); backdrop-filter: blur(14px);
-  border-top: 1px solid rgba(255,255,255,0.06);
-  display: flex; justify-content: space-around; align-items: center;
-  z-index: 1000; padding-bottom: env(safe-area-inset-bottom);
-}
-.nav-item { display: flex; flex-direction: column; align-items: center; color: var(--text-faint); text-decoration: none; font-size: 11px; font-weight:600; font-family: var(--font-body); gap:2px; transition: color .2s; }
-.nav-item.active { color: var(--lav); }
-.nav-icon { font-size: 22px; margin-bottom: 2px; transition: transform .2s; }
-.nav-item.active .nav-icon{ transform: translateY(-2px); }
+/* ETAPAS */
+.etapas{ display:flex; gap:6px; margin:14px 0 4px; }
+.etapas div{ flex:1; }
+.etapas i{ display:block; height:4px; border-radius:2px; background:var(--deshab); }
+.etapas span{ display:block; font-size:12px; color:var(--tenue); margin-top:6px; }
+.etapas .on i{ background:var(--azul); } .etapas .on span{ color:var(--texto); font-weight:600; }
 
-.seccion-full { position: fixed; top: 0; left: 0; width: 100%; height: calc(100% - 78px); background: var(--bg); z-index: 100; display: none; padding: 36px 22px; overflow-y: auto; text-align:left; }
-.seccion-full h2{ font-family: var(--font-display); font-weight:700; letter-spacing:-0.01em; margin-bottom:18px; }
+/* CHOFER */
+.fila-chofer{ display:flex; align-items:center; gap:12px; margin-top:10px; }
+.avatar{ border-radius:50%; background:var(--boton); color:var(--boton-texto); display:flex; align-items:center; justify-content:center;
+  font-weight:700; overflow:hidden; position:relative; flex-shrink:0; margin:0 auto; }
+.avatar img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.banner{ border-radius:10px; padding:12px; font-size:14px; font-weight:600; margin-top:12px; }
+.banner.verde{ background:var(--verde); color:#fff; }
+.banner.gris{ background:var(--gris); color:var(--texto); }
 
-input { padding: 16px; width: 100%; border-radius: 14px; margin-bottom: 10px; font-size: 16px; font-family: var(--font-body); border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: var(--text); outline:none; }
-input:focus{ border-color: var(--lav); }
+/* BOTÓN RECENTRAR */
+#recentrar{ position:fixed; right:16px; z-index:450; width:46px; height:46px; border-radius:50%; border:none; background:var(--cristal); color:var(--texto);
+  box-shadow:0 2px 10px rgba(0,0,0,0.2); font-size:20px; display:none; }
 
-.card-chofer { background: var(--amber-dim); padding: 16px; border-radius: 14px; border: 1px solid rgba(232,168,112,0.4); margin-top: 14px; display: none; text-align:left; }
-.card-chofer b{ color: var(--amber); }
+/* PÁGINAS (Actividad / Perfil) */
+.pagina{ position:fixed; inset:0 0 calc(58px + env(safe-area-inset-bottom)) 0; z-index:800; background:var(--fondo); padding:calc(20px + env(safe-area-inset-top)) 20px 20px;
+  overflow-y:auto; display:none; flex-direction:column; }
+.tarjeta{ background:var(--cristal); border:1px solid var(--borde); border-radius:12px; padding:20px; margin-top:16px; }
+.etq{ color:var(--tenue); font-size:12px; font-weight:500; }
+.val{ font-size:17px; font-weight:600; margin:2px 0 14px; }
+.firma{ color:var(--tenue); font-size:12px; text-align:center; margin-top:auto; padding-top:24px; }
 
-.alerta-llegada { background: linear-gradient(135deg,#7ee787,#4ade80); color: #0d1f10; padding: 14px; border-radius: 12px; font-weight: 800; font-family: var(--font-display); margin-bottom: 10px; display: none; animation: pulseGlow 1.4s infinite; letter-spacing:0.01em; }
-@keyframes pulseGlow{ 0%,100%{ box-shadow: 0 0 0 0 rgba(126,231,135,0.5);} 50%{ box-shadow: 0 0 0 10px rgba(126,231,135,0);} }
+/* PANTALLAS COMPLETAS */
+.pantalla{ position:fixed; inset:0; z-index:5000; background:var(--fondo); display:none; flex-direction:column; padding:calc(40px + env(safe-area-inset-top)) 24px 24px; overflow-y:auto; }
+.pantalla h1{ font-size:34px; font-weight:700; margin:0 0 6px; }
+.pantalla p{ color:var(--tenue); font-size:15px; line-height:1.4; margin:0; }
+.tel-wrap{ display:flex; align-items:center; gap:8px; margin-top:24px; }
+.tel-wrap span{ color:var(--tenue); font-size:16px; padding-top:14px; }
+.error{ background:var(--rojo); color:#fff; border-radius:10px; padding:12px; font-size:14px; font-weight:500; margin-top:16px; display:none; }
 
-#splash-screen {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background: radial-gradient(circle at 50% 40%, #221d30 0%, #0d0d0f 72%);
-  display: flex; flex-direction: column; justify-content: center; align-items: center;
-  z-index: 10000; transition: opacity 0.6s ease;
-}
-.splash-mark{ font-size: 64px; filter: drop-shadow(0 8px 24px rgba(179,157,219,0.35)); animation: floatMark 2.4s ease-in-out infinite; }
-@keyframes floatMark{ 0%,100%{ transform: translateY(0);} 50%{ transform: translateY(-8px);} }
-.splash-word{ color: var(--text); font-family: var(--font-display); font-size: 26px; font-weight: 800; letter-spacing: 0.06em; margin-top: 14px; }
-.splash-sub{ color: var(--text-faint); font-family: var(--font-body); font-size: 12px; margin-top: 6px; letter-spacing:0.08em; text-transform:uppercase; }
+/* VIAJE TERMINADO */
+#terminado{ align-items:center; text-align:center; z-index:6000; }
+.palomita{ width:64px; height:64px; border-radius:50%; background:var(--verde); color:#fff; font-size:32px; font-weight:700; display:flex; align-items:center; justify-content:center; margin-top:10px; flex-shrink:0; }
+.estrellas{ font-size:44px; user-select:none; margin:8px 0; }
+.estrellas span{ color:var(--deshab); padding:0 4px; cursor:pointer; }
+.estrellas span.on{ color:var(--oro); }
+.chips{ display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%; margin-top:10px; }
+.chip{ background:var(--gris); color:var(--texto); border:none; border-radius:20px; padding:12px 8px; font-size:14px; font-weight:500; }
+.chip.sel{ background:var(--boton); color:var(--boton-texto); }
 
-.contenedor-pulso { display: flex; justify-content: center; align-items: center; width: 50px; height: 50px; }
-.pulso-gps { width: 20px; height: 20px; background: rgba(179, 157, 219, 0.7); border-radius: 50%; position: absolute; animation: expandir-pulso 2s infinite; }
-@keyframes expandir-pulso { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(3.5); opacity: 0; } }
-.img-taxi-marker { width: 50px; height: 50px; position: relative; z-index: 5; }
+/* VENTANAS */
+.velo{ position:fixed; inset:0; z-index:7000; background:rgba(0,0,0,0.5); display:none; align-items:center; justify-content:center; padding:24px; }
+.caja{ background:var(--cristal); border-radius:16px; padding:24px; width:100%; max-width:360px; text-align:center; }
+.caja h3{ margin:0 0 6px; font-size:22px; }
+.caja p{ color:var(--tenue); font-size:14px; margin:0; }
 
-/* Estado "buscando" — orbe animado en vez de texto plano */
-.buscando-wrap{ display:flex; align-items:center; justify-content:center; gap:10px; }
-.buscando-orbe{ width:9px; height:9px; border-radius:50%; background: var(--lav); animation: orbeBounce 1s infinite; }
-.buscando-orbe:nth-child(2){ animation-delay: .15s; }
-.buscando-orbe:nth-child(3){ animation-delay: .3s; }
-@keyframes orbeBounce{ 0%,60%,100%{ transform: translateY(0); opacity:.5;} 30%{ transform: translateY(-5px); opacity:1;} }
+/* AVISO */
+#aviso{ position:fixed; left:16px; right:16px; top:-120px; z-index:9000; border-radius:10px; padding:14px; font-size:14px; font-weight:600;
+  transition:top .35s ease; background:var(--boton); color:var(--boton-texto); text-align:center; }
+#aviso.error{ background:var(--rojo); color:#fff; }
 
-/* PROMPT DE INSTALACIÓN */
-#modal-instalar {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(6,6,8,0.78); backdrop-filter: blur(6px);
-  z-index: 50000; display: none; justify-content: center; align-items: center;
-}
-.instalar-caja { padding: 30px 26px; width: 85%; max-width: 320px; text-align: center; }
-.instalar-icono{ font-size: 46px; margin-bottom: 6px; }
-.instalar-caja h3{ font-family: var(--font-display); font-weight:800; font-size:19px; margin: 6px 0 4px; letter-spacing:-0.01em; }
-.instalar-caja p{ font-family: var(--font-body); color: var(--text-dim); font-size:13px; margin: 0 0 18px; line-height:1.4; }
-.btn-instalar-ahora{ background: linear-gradient(135deg, var(--lav) 0%, #9c81c9 100%); color:#14121a; border:none; padding:15px; border-radius:14px; width:100%; font-family:var(--font-display); font-weight:800; font-size:14px; text-transform:uppercase; letter-spacing:0.02em; box-shadow: 0 8px 22px rgba(179,157,219,0.28); }
-.btn-instalar-luego{ background:transparent; border:none; color:var(--text-faint); padding:12px; width:100%; margin-top:8px; font-family:var(--font-body); font-size:13px; font-weight:600; }
+/* SPLASH */
+#splash{ position:fixed; inset:0; z-index:10000; background:#000; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .5s; }
+#splash h2{ font-size:40px; font-weight:700; margin:0; }
+#splash p{ color:#A0A0A8; font-size:18px; margin:4px 0 0; }
+#splash small{ position:absolute; bottom:calc(24px + env(safe-area-inset-bottom)); color:#6B6B6B; font-size:12px; }
 
-#modal-calificar {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(6,6,8,0.72); backdrop-filter: blur(4px);
-  z-index: 40000;
-  display: none; justify-content: center; align-items: center;
-}
-.calificar-caja { padding: 30px 24px; width: 85%; max-width: 320px; text-align: center; }
-.calificar-caja h3{ font-family: var(--font-display); font-weight:700; letter-spacing:-0.01em; margin-top:0; }
-.estrellas-calificar { font-size: 42px; margin: 18px 0; user-select: none; }
-.estrellas-calificar span { color: #4a4756; cursor: pointer; transition: color .15s, transform .1s; padding: 0 2px; }
-.estrellas-calificar span.activa { color: #ffca28; }
-.estrellas-calificar span:active { transform: scale(0.9); }
-
-/* LOGIN / BLOQUEO */
-.pantalla-full{ position:fixed; inset:0; z-index:9000; background: radial-gradient(circle at 50% 30%, #221d30 0%, #0d0d0f 72%); display:none; flex-direction:column; justify-content:center; padding:28px; text-align:left; }
-.pantalla-full h2{ font-family:var(--font-display); font-weight:800; font-size:30px; margin:0 0 8px; letter-spacing:-0.01em; }
-.pantalla-full p{ color:var(--text-dim); font-size:15px; line-height:1.45; margin:0 0 22px; }
-.tel-wrap{ display:flex; align-items:center; gap:8px; }
-.tel-wrap span{ color:var(--text-dim); font-weight:700; padding:0 4px 10px; }
-.link-lav{ color:var(--lav); font-weight:700; font-size:14px; background:none; border:none; padding:12px 0; font-family:var(--font-body); }
-.link-lav:disabled{ color:var(--text-faint); }
-.error-login{ color:var(--red); font-size:14px; font-weight:600; min-height:20px; margin-top:6px; }
-.avatar-chofer{ width:52px; height:52px; border-radius:50%; background:#2c2a32; color:var(--amber); display:flex; align-items:center; justify-content:center; font-family:var(--font-display); font-weight:800; font-size:22px; overflow:hidden; flex-shrink:0; position:relative; }
-.avatar-chofer img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-.chips{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:4px 0 14px; }
-.chip{ background:#2c2a32; color:var(--text); border:none; border-radius:20px; padding:10px 14px; font-size:13px; font-weight:600; font-family:var(--font-body); }
-.chip.sel{ background:var(--lav); color:#14121a; }
-.btn-salir{ background:transparent; color:var(--red); border:1px solid rgba(255,92,92,0.4); padding:14px; border-radius:12px; width:100%; margin-top:16px; font-weight:700; font-family:var(--font-body); }
+/* MARCADORES */
+.pin-cli{ width:22px; height:22px; border-radius:50%; background:var(--boton); border:3px solid var(--boton-texto); box-shadow:0 2px 6px rgba(0,0,0,0.35); }
+.pin-taxi{ position:relative; width:46px; height:46px; display:flex; align-items:center; justify-content:center; }
+.pin-taxi i{ position:absolute; width:18px; height:18px; border-radius:50%; background:rgba(39,110,241,0.55); animation:onda 2s infinite; }
+.pin-taxi img{ width:44px; height:44px; position:relative; }
 </style>
 </head>
 <body onload="arrancar()">
 
-<div id="notificacion" class="notif-ok"></div>
+<div id="splash"><h2>Tu taxi</h2><p>a un toque</p><small>Desarrollado por WARCLIB System Lab</small></div>
+<div id="aviso"></div>
 
-<div id="modal-instalar">
-  <div class="instalar-caja glass-card">
-    <div class="instalar-icono">🚖</div>
-    <h3>Instala Otimac</h3>
-    <p>Agrégala a tu pantalla de inicio para pedir tu taxi más rápido y recibir avisos aunque no tengas la app abierta.</p>
-    <button class="btn-instalar-ahora" onclick="instalarPWA()">INSTALAR AHORA</button>
-    <button class="btn-instalar-luego" onclick="cerrarModalInstalar()">Ahora no</button>
-  </div>
-</div>
-
-<div id="modal-confirmar">
-  <div class="confirmar-caja glass-card">
-    <h3 style="margin-top:0;">¿Cancelar viaje?</h3>
-    <p style="color:var(--text-dim); font-size:14px; font-family:var(--font-body);">El chofer será notificado de la cancelación.</p>
-    <div style="display:flex; justify-content: space-between; margin-top:20px;">
-      <button class="btn-no" onclick="cerrarConfirmacion()">VOLVER</button>
-      <button class="btn-si" onclick="ejecutarCancelacion()">SÍ, CANCELAR</button>
-    </div>
-  </div>
-</div>
-
-<div id="modal-calificar">
-  <div class="calificar-caja glass-card">
-    <div id="calif-avatar" style="display:flex; justify-content:center; margin-bottom:10px;"></div>
-    <h3>¿Cómo estuvo tu viaje?</h3>
-    <p style="color:var(--text-dim); font-size:14px; font-family:var(--font-body); margin:0;" id="txt-chofer-calificar"></p>
-    <div class="estrellas-calificar" id="estrellas-calificar">
-      <span onclick="setEstrellaCliente(1)" data-n="1">★</span>
-      <span onclick="setEstrellaCliente(2)" data-n="2">★</span>
-      <span onclick="setEstrellaCliente(3)" data-n="3">★</span>
-      <span onclick="setEstrellaCliente(4)" data-n="4">★</span>
-      <span onclick="setEstrellaCliente(5)" data-n="5">★</span>
-    </div>
-    <div id="calif-pregunta" style="color:var(--text-dim); font-size:13px; margin-bottom:8px;"></div>
-    <div class="chips" id="calif-chips"></div>
-    <button class="btn-pedido" style="margin-top:4px;" onclick="enviarCalificacionChofer()">ENVIAR CALIFICACIÓN</button>
-  </div>
-</div>
-
-
-<div id="pantalla-login" class="pantalla-full">
-  <div class="eyebrow" style="margin-bottom:10px;">Bienvenido</div>
+<!-- LOGIN -->
+<div id="pantalla-login" class="pantalla">
   <div id="login-paso1">
-    <h2>Tu taxi</h2>
+    <h1>Tu taxi</h1>
     <p>Ingresa tu número de celular. Te mandaremos un código por WhatsApp.</p>
-    <div class="tel-wrap"><span>+52</span><input type="tel" id="login-tel" inputmode="numeric" maxlength="10" placeholder="Número a 10 dígitos"></div>
-    <button class="btn-pedido" id="btn-enviar-codigo" onclick="pedirCodigo()">ENVIAR CÓDIGO</button>
+    <div class="tel-wrap"><span>+52</span><input class="campo" type="tel" id="login-tel" inputmode="numeric" maxlength="10" placeholder="Número a 10 dígitos"></div>
+    <button class="btn" id="btn-enviar-codigo" onclick="pedirCodigo()">Enviar código</button>
   </div>
   <div id="login-paso2" style="display:none;">
-    <h2>Escribe el código</h2>
+    <h1>Tu taxi</h1>
     <p id="login-txt-codigo"></p>
-    <input type="tel" id="login-codigo" inputmode="numeric" maxlength="6" placeholder="Código de 6 dígitos" autocomplete="one-time-code">
-    <button class="btn-pedido" id="btn-entrar" onclick="verificarCodigo()">ENTRAR</button>
-    <div style="display:flex; justify-content:space-between;">
-      <button class="link-lav" onclick="cambiarNumero()">Cambiar número</button>
-      <button class="link-lav" id="btn-reenviar" onclick="pedirCodigo()">Reenviar código</button>
+    <input class="campo" type="tel" id="login-codigo" inputmode="numeric" maxlength="6" placeholder="Código de 6 dígitos" autocomplete="one-time-code" style="margin-top:24px;">
+    <button class="btn" id="btn-entrar" onclick="verificarCodigo()">Entrar</button>
+    <div style="display:flex; justify-content:space-between; margin-top:6px;">
+      <button class="link" onclick="cambiarNumero()">Cambiar número</button>
+      <button class="link" id="btn-reenviar" onclick="pedirCodigo()">Reenviar código</button>
     </div>
   </div>
-  <div class="error-login" id="login-error"></div>
+  <div class="error" id="login-error"></div>
+  <div class="firma">Desarrollado por WARCLIB System Lab</div>
 </div>
 
-<div id="pantalla-bloqueo" class="pantalla-full">
-  <h2>Cuenta suspendida</h2>
+<!-- BLOQUEO -->
+<div id="pantalla-bloqueo" class="pantalla" style="justify-content:center;">
+  <h1 style="font-size:28px;">Cuenta suspendida</h1>
   <p>Tu número no puede pedir viajes por ahora. Si crees que es un error, comunícate con la base de taxis.</p>
-  <button class="link-lav" onclick="cerrarSesion()">Cerrar sesión</button>
+  <button class="link" style="text-align:left; margin-top:20px;" onclick="cerrarSesion()">Cerrar sesión</button>
 </div>
 
-<div id="splash-screen">
-  <div class="splash-mark">🚖</div>
-  <div class="splash-word">OTIMAC</div>
-  <div class="splash-sub">Tu taxi, a un toque</div>
+<!-- NOMBRE -->
+<div id="velo-nombre" class="velo">
+  <div class="caja">
+    <h3>Bienvenido</h3>
+    <p>¿Cómo te llamas?</p>
+    <input class="campo" id="inputNombre" placeholder="Tu nombre" oninput="document.getElementById('btn-nombre').disabled = this.value.trim().length < 3">
+    <button class="btn" id="btn-nombre" disabled onclick="guardarNombre()">Continuar</button>
+  </div>
 </div>
 
-<div id="areaPedido" class="glass-card" style="display:none;">
-  <div id="registro" style="display:none;">
-    <div class="eyebrow" style="margin-bottom:10px;">Bienvenido</div>
-    <input type="text" id="inputNombre" placeholder="Tu nombre">
-    <button class="btn-pedido" onclick="guardarNombre()">CONFIGURAR</button>
+<!-- CONFIRMAR CANCELAR -->
+<div id="velo-cancelar" class="velo">
+  <div class="caja">
+    <h3>¿Cancelar viaje?</h3>
+    <p>El chofer será notificado de la cancelación.</p>
+    <button class="btn" style="background:var(--rojo); color:#fff;" onclick="ejecutarCancelacion()">Sí, cancelar</button>
+    <button class="btn gris" style="margin-top:10px;" onclick="cerrarVelo('velo-cancelar')">Volver</button>
   </div>
+</div>
 
-  <div id="interfazReal" style="display:none;">
-    <span id="nombre-usuario" style="color:var(--text); font-family:var(--font-display); font-size: 20px; font-weight: 800; letter-spacing:-0.01em;"></span><br>
-    <span id="info-historial" style="font-size: 13px; color: var(--text-dim); font-weight:500;"></span>
-
-    <div id="alertaLlegada" class="alerta-llegada">🚨 ¡TU TAXI HA LLEGADO!</div>
-
-    <div id="cardChofer" class="card-chofer">
-      <div id="infoChofer" style="font-size: 15px;"></div>
-    </div>
-
-    <div id="status-viaje" style="color:var(--lav); margin-top:10px; font-size:13px; font-weight: 700; font-family: var(--font-body);">Listo para pedir</div>
-
-    <button class="btn-pedido" id="btnPedir" onclick="validarYPedir()">🚖 SOLICITAR TAXI</button>
-    <button id="btnCancelarUI" class="btn-cancelar" onclick="abrirConfirmacion()">CANCELAR SOLICITUD</button>
+<!-- CERRAR SESIÓN -->
+<div id="velo-salir" class="velo">
+  <div class="caja">
+    <h3>¿Cerrar sesión?</h3>
+    <p>Tendrás que volver a entrar con tu número y un código por WhatsApp.</p>
+    <button class="btn" style="background:var(--rojo); color:#fff;" onclick="cerrarSesion()">Cerrar sesión</button>
+    <button class="btn gris" style="margin-top:10px;" onclick="cerrarVelo('velo-salir')">Cancelar</button>
   </div>
+</div>
+
+<!-- VIAJE TERMINADO -->
+<div id="terminado" class="pantalla">
+  <div class="palomita">✓</div>
+  <h2 style="font-size:26px; margin:14px 0 20px;">Viaje terminado</h2>
+  <div id="fin-avatar"></div>
+  <div id="fin-nombre" style="font-size:20px; font-weight:700; margin-top:8px;"></div>
+  <div id="fin-unidad" class="sub"></div>
+  <div style="font-size:18px; font-weight:600; margin-top:24px;">¿Cómo estuvo tu viaje?</div>
+  <div class="estrellas" id="estrellas">
+    <span data-n="1" onclick="setEstrellas(1)">★</span><span data-n="2" onclick="setEstrellas(2)">★</span><span data-n="3" onclick="setEstrellas(3)">★</span><span data-n="4" onclick="setEstrellas(4)">★</span><span data-n="5" onclick="setEstrellas(5)">★</span>
+  </div>
+  <div id="fin-pregunta" class="sub"></div>
+  <div class="chips" id="fin-chips"></div>
+  <button class="btn" style="margin-top:24px;" onclick="enviarCalificacion()">Enviar</button>
+  <button class="link" style="color:var(--tenue);" onclick="cerrarTerminado()">Omitir</button>
 </div>
 
 <div id="map"></div>
+<button id="recentrar" onclick="recentrar()">◎</button>
 
-<div id="sec-actividad" class="seccion-full">
-  <div class="eyebrow">Tu historial</div>
-  <h2>Actividad</h2>
-  <div class="glass-card" style="padding: 20px;"><p id="txt-historial-v" style="font-family:var(--font-body); color:var(--text-dim); margin:0;"></p></div>
-</div>
+<!-- HOJA PRINCIPAL -->
+<div id="hoja">
+  <div class="agarre"><i></i></div>
 
-<div id="sec-perfil" class="seccion-full">
-  <div class="eyebrow">Tu cuenta</div>
-  <h2>Mi perfil</h2>
-  <div class="glass-card" style="padding:6px 22px;">
-    <div class="perfil-row">
-      <span style="color:var(--text-faint); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em;">Teléfono</span>
-      <span id="perf-id" style="color:var(--lav); font-family:monospace; font-size:14px;"></span>
-    </div>
-    <div class="perfil-row">
-      <span style="color:var(--text-faint); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em;">Nombre</span>
-      <span id="perf-nom" style="font-size:15px; font-weight:700; font-family:var(--font-display);"></span>
-    </div>
+  <div id="h-inicio">
+    <p class="titulo" id="saludo">Hola</p>
+    <p class="sub" id="info-historial"></p>
+    <input class="campo" id="referencia" maxlength="80" placeholder="Referencia para el chofer (opcional)" oninput="revisarGuardar()">
+    <div class="lugares" id="lugares"></div>
+    <button class="guardar-lugar" id="btn-guardar-lugar" onclick="guardarLugar()">☆ Guardar esta referencia</button>
+    <button class="btn" id="btnPedir" onclick="validarYPedir()">Pedir taxi</button>
   </div>
-  <button class="btn-salir" onclick="if(confirm('¿Cerrar sesión? Tendrás que volver a entrar con tu número y un código por WhatsApp.')) cerrarSesion()">CERRAR SESIÓN</button>
+
+  <div id="h-buscando" style="display:none; text-align:center;">
+    <div class="ondas"><i></i><i></i><i></i><b></b></div>
+    <p class="titulo" style="font-size:20px;">Buscando chofer…</p>
+    <p class="sub" id="ref-buscando"></p>
+    <div class="etapas" style="text-align:left;"><div class="on"><i></i><span>Buscando</span></div><div><i></i><span>En camino</span></div><div><i></i><span>Llegó</span></div></div>
+    <button class="btn rojo" onclick="abrirVelo('velo-cancelar')">Cancelar solicitud</button>
+  </div>
+
+  <div id="h-viaje" style="display:none;">
+    <div class="etapas"><div class="on"><i></i><span>Buscando</span></div><div class="on"><i></i><span>En camino</span></div><div id="etapa-llego"><i></i><span>Llegó</span></div></div>
+    <div id="banner-llego" class="banner verde" style="display:none;">Tu taxi llegó. Sal al punto de recogida.</div>
+    <div id="banner-senal" class="banner gris" style="display:none;"></div>
+    <div class="fila-chofer">
+      <div id="avatar-chofer"></div>
+      <div style="flex:1; min-width:0;">
+        <div id="chofer-nombre" style="font-size:20px; font-weight:700;"></div>
+        <div id="chofer-unidad" class="sub" style="margin:0;"></div>
+      </div>
+    </div>
+    <p class="sub" id="estado-viaje" style="margin-top:12px; color:var(--texto); font-weight:600;"></p>
+    <button class="btn gris" onclick="compartirViaje()">Compartir viaje</button>
+  </div>
 </div>
 
-<nav class="nav-didi">
-  <a href="javascript:void(0)" class="nav-item active" onclick="navegar('explorar', this)">
-    <span class="nav-icon">🗺️</span> Explorar
-  </a>
-  <a href="javascript:void(0)" class="nav-item" onclick="navegar('actividad', this)">
-    <span class="nav-icon">📋</span> Actividad
-  </a>
-  <a href="javascript:void(0)" class="nav-item" onclick="navegar('perfil', this)">
-    <span class="nav-icon">👤</span> Perfil
-  </a>
+<!-- ACTIVIDAD -->
+<div id="pag-actividad" class="pagina">
+  <div style="font-size:28px; font-weight:700;">Actividad</div>
+  <div class="tarjeta">
+    <div class="etq">Viajes completados</div>
+    <div id="act-total" style="font-size:44px; font-weight:700;">0</div>
+    <div class="etq" style="margin-top:8px;">Tu calificación</div>
+    <div id="act-estrellas" style="font-size:24px; font-weight:700;">★ 5.0</div>
+  </div>
+  <p class="sub" style="margin-top:14px;">Por ahora solo se guarda el conteo y tu calificación. El detalle de cada viaje se borra al terminar.</p>
+</div>
+
+<!-- PERFIL -->
+<div id="pag-perfil" class="pagina">
+  <div style="font-size:28px; font-weight:700;">Mi perfil</div>
+  <div class="tarjeta" style="padding:12px 20px 0;">
+    <div class="etq" style="margin-top:8px;">Nombre</div><div class="val" id="perf-nom"></div>
+    <div class="etq">Teléfono</div><div class="val" id="perf-tel"></div>
+    <div class="etq">Calificación</div><div class="val" id="perf-est"></div>
+  </div>
+  <button class="btn gris" id="btn-tema" onclick="cambiarTema()">Tema: Auto</button>
+  <button class="btn rojo" style="margin-top:10px;" onclick="abrirVelo('velo-salir')">Cerrar sesión</button>
+  <div class="firma">Desarrollado por WARCLIB System Lab</div>
+</div>
+
+<nav id="barra">
+  <button class="sel" onclick="navegar(0)"><i></i>Inicio</button>
+  <button onclick="navegar(1)"><i></i>Actividad</button>
+  <button onclick="navegar(2)"><i></i>Perfil</button>
 </nav>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -326,274 +306,274 @@ input:focus{ border-color: var(--lav); }
 var firebaseConfig = { apiKey: "AIzaSyATlT5_woN8KO8-_E4_Nl7bEMlJGFI4uUQ", authDomain: "taxiotimac.firebaseapp.com", databaseURL: "https://taxiotimac-default-rtdb.firebaseio.com", projectId: "taxiotimac", storageBucket: "taxiotimac.firebasestorage.app", messagingSenderId: "533983007458", appId: "1:533983007458:web:254cef6b46c01a1718c4bb" };
 firebase.initializeApp(firebaseConfig);
 var database = firebase.database();
-
-var miUUID = null; // se asigna al iniciar sesión: "tel_XXXXXXXXXX"
 var API_TAXI = 'https://taxi.warclibmusic.cc.cd/api/';
+var TIEMPO_ESPERA = 300000;
 
-var map = L.map('map', {zoomControl: false}).setView([23.6345, -102.5528], 17);
-L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-  maxZoom: 20,
-  subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-  attribution: '© Google Maps'
-}).addTo(map);
+var miUUID = null, idViaje = null, miPos = null, totalViajes = 0, estrellasMias = "5.0";
+var markerCliente = null, markerChofer = null, temporizadorAutolimpieza = null, wakeLock = null;
+var choferInfo = null, vozLlegada = false, ultimoViaje = null, offsetServidor = 0, sigueAlChofer = true;
 
-var iconoPasajero = L.icon({ iconUrl: 'pasajero.png', iconSize: [45, 45], iconAnchor: [22, 45] });
-var iconoTaxiVio = L.divIcon({ html: `<div class="contenedor-pulso"><div class="pulso-gps"></div><img src="taxi-chofer.png" class="img-taxi-marker"></div>`, className: '', iconSize: [50, 50], iconAnchor: [25, 25] });
+/* ===== UTILIDADES ===== */
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function aviso(msg, tipo) { var a = $('aviso'); a.innerText = msg; a.className = tipo === 'error' ? 'error' : ''; a.style.top = 'calc(16px + env(safe-area-inset-top))'; clearTimeout(a._t); a._t = setTimeout(() => a.style.top = '-120px', 3500); }
+function abrirVelo(id) { $(id).style.display = 'flex'; }
+function cerrarVelo(id) { $(id).style.display = 'none'; }
+function hablar(msg) { try { var m = new SpeechSynthesisUtterance(msg); m.lang = 'es-MX'; speechSynthesis.speak(m); } catch (e) {} }
+function vibrar(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+function avatarHtml(nombre, eco, tam) {
+  var ini = esc(String(nombre || '?').trim().charAt(0).toUpperCase());
+  var e = encodeURIComponent(String(eco || ''));
+  return `<div class="avatar" style="width:${tam}px;height:${tam}px;font-size:${Math.round(tam * 0.42)}px;">${ini}${e ? `<img src="${API_TAXI}foto/ver/${e}" alt="" onerror="this.remove()">` : ''}</div>`;
+}
 
-var markerCliente, markerChofer, idViaje, wakeLock = null, totalViajesRealizados = 0, estrellasActuales = "5.0", vozLlegadaActivada = false, temporizadorAutolimpieza;
-var choferInfoActual = null, estrellaClienteSeleccionada = 0;
+/* ===== TEMA (claro de día, oscuro de noche) ===== */
+var modoTema = parseInt(localStorage.getItem('tema') || '0');
+function aplicarTema() {
+  var h = new Date().getHours();
+  var oscuro = modoTema === 2 || (modoTema === 0 && (h < 7 || h >= 18));
+  document.documentElement.classList.toggle('oscuro', oscuro);
+  $('btn-tema').innerText = 'Tema: ' + ['Auto', 'Claro', 'Oscuro'][modoTema];
+  document.querySelector('meta[name=theme-color]').setAttribute('content', oscuro ? '#000000' : '#FFFFFF');
+}
+function cambiarTema() { modoTema = (modoTema + 1) % 3; localStorage.setItem('tema', modoTema); aplicarTema(); }
+setInterval(aplicarTema, 60000);
 
-// Localización automática al abrir la App
-navigator.geolocation.getCurrentPosition((pos) => {
-  let lat = pos.coords.latitude;
-  let lon = pos.coords.longitude;
-  map.setView([lat, lon], 17);
-  if (markerCliente) {
-    markerCliente.setLatLng([lat, lon]);
-  } else {
-    markerCliente = L.marker([lat, lon], {icon: iconoPasajero}).addTo(map);
-  }
-}, (err) => {
-  console.log("Esperando señal de GPS...");
-}, { enableHighAccuracy: true });
+/* ===== MAPA ===== */
+var map = L.map('map', { zoomControl: false }).setView([17.0, -98.7], 15);
+L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'] }).addTo(map);
+var iconoCliente = L.divIcon({ html: '<div class="pin-cli"></div>', className: '', iconSize: [22, 22], iconAnchor: [11, 11] });
+var iconoTaxi = L.divIcon({ html: '<div class="pin-taxi"><i></i><img src="taxi-chofer.png" alt=""></div>', className: '', iconSize: [46, 46], iconAnchor: [23, 23] });
+map.on('dragstart', () => { sigueAlChofer = false; });
 
-function avisarConVoz(msg) { if ('speechSynthesis' in window) { var m = new SpeechSynthesisUtterance(msg); m.lang = 'es-MX'; window.speechSynthesis.speak(m); } }
-function mostrarAviso(msg, t='ok') { let el=document.getElementById('notificacion'); el.innerText=msg; el.className=t==='ok'?'notif-ok':'notif-error'; el.style.top='20px'; setTimeout(()=>el.style.top='-100px', 3000); }
-function abrirConfirmacion() { document.getElementById('modal-confirmar').style.display = 'flex'; }
-function cerrarConfirmacion() { document.getElementById('modal-confirmar').style.display = 'none'; }
+function ponerMiPos(lat, lon) {
+  miPos = [lat, lon];
+  if (markerCliente) markerCliente.setLatLng(miPos); else markerCliente = L.marker(miPos, { icon: iconoCliente }).addTo(map);
+}
+navigator.geolocation.watchPosition(p => {
+  var primera = !miPos;
+  if (!ultimoViaje) ponerMiPos(p.coords.latitude, p.coords.longitude);
+  if (primera && miPos) map.setView(miPos, 17);
+}, () => {}, { enableHighAccuracy: true, maximumAge: 5000 });
 
-/* ===== INSTALACIÓN AUTOMÁTICA DE LA PWA ===== */
-var eventoInstalacionDiferido = null;
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  eventoInstalacionDiferido = e;
-  var yaEstaInstalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  var yaLoRechazo = localStorage.getItem('otimac_instalar_rechazado');
-  if (!yaEstaInstalada && !yaLoRechazo) {
-    setTimeout(() => { document.getElementById('modal-instalar').style.display = 'flex'; }, 2600);
-  }
-});
-function instalarPWA() {
-  document.getElementById('modal-instalar').style.display = 'none';
-  if (eventoInstalacionDiferido) {
-    eventoInstalacionDiferido.prompt();
-    eventoInstalacionDiferido.userChoice.then((resultado) => {
-      if (resultado.outcome !== 'accepted') { localStorage.setItem('otimac_instalar_rechazado', '1'); }
-      eventoInstalacionDiferido = null;
-    });
+function ajustarRecentrar() { $('recentrar').style.bottom = ($('hoja').offsetHeight + 58 + 14) + 'px'; }
+function recentrar() {
+  sigueAlChofer = true;
+  if (markerChofer && markerCliente) map.fitBounds(L.latLngBounds([markerChofer.getLatLng(), markerCliente.getLatLng()]), { padding: [60, 60], maxZoom: 17 });
+  else if (miPos) map.setView(miPos, 17);
+}
+
+/* ===== NAVEGACIÓN ===== */
+function navegar(i) {
+  document.querySelectorAll('#barra button').forEach((b, j) => b.classList.toggle('sel', j === i));
+  $('pag-actividad').style.display = i === 1 ? 'flex' : 'none';
+  $('pag-perfil').style.display = i === 2 ? 'flex' : 'none';
+  if (i === 2) {
+    $('perf-nom').innerText = localStorage.getItem('nombreCliente') || 'Sin nombre';
+    $('perf-tel').innerText = localStorage.getItem('telCliente') || (miUUID || '').replace('tel_', '');
   }
 }
-function cerrarModalInstalar() {
-  document.getElementById('modal-instalar').style.display = 'none';
-  localStorage.setItem('otimac_instalar_rechazado', '1');
+
+/* ===== ESTADOS DE LA HOJA ===== */
+function mostrarHoja(cual) {
+  $('hoja').style.display = 'block';
+  ['h-inicio', 'h-buscando', 'h-viaje'].forEach(id => $(id).style.display = id === cual ? 'block' : 'none');
+  $('recentrar').style.display = 'block';
+  setTimeout(ajustarRecentrar, 50);
 }
-window.addEventListener('appinstalled', () => { localStorage.removeItem('otimac_instalar_rechazado'); });
+
+/* ===== LUGARES GUARDADOS ===== */
+function leerLugares() { try { return JSON.parse(localStorage.getItem('lugares') || '[]'); } catch (e) { return []; } }
+function pintarLugares() {
+  var l = leerLugares();
+  $('lugares').innerHTML = l.map((x, i) => `<button class="lugar" onclick="usarLugar(${i})">☆ ${esc(x)}<b onclick="event.stopPropagation(); quitarLugar(${i})">✕</b></button>`).join('');
+  revisarGuardar();
+}
+function usarLugar(i) { $('referencia').value = leerLugares()[i] || ''; revisarGuardar(); }
+function quitarLugar(i) { var l = leerLugares(); l.splice(i, 1); localStorage.setItem('lugares', JSON.stringify(l)); pintarLugares(); }
+function guardarLugar() { var r = $('referencia').value.trim(); if (!r) return; var l = leerLugares().filter(x => x !== r); l.unshift(r); localStorage.setItem('lugares', JSON.stringify(l.slice(0, 6))); pintarLugares(); }
+function revisarGuardar() { var r = $('referencia').value.trim(); $('btn-guardar-lugar').style.display = r && !leerLugares().includes(r) ? 'block' : 'none'; setTimeout(ajustarRecentrar, 10); }
+
+/* ===== RED ===== */
+function revisarRed() {
+  var b = $('btnPedir');
+  if (navigator.onLine) { b.disabled = false; b.innerText = 'Pedir taxi'; }
+  else { b.disabled = true; b.innerText = 'Sin conexión'; }
+}
+window.addEventListener('online', () => { revisarRed(); aviso('Conexión restablecida'); });
+window.addEventListener('offline', () => { revisarRed(); aviso('Sin internet', 'error'); });
+
+async function mantenerPantalla() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { mantenerPantalla(); aplicarTema(); } });
+
+/* ===== APP ===== */
+function iniciarAppCliente() {
+  mantenerPantalla(); revisarRed(); pintarLugares();
+  database.ref('usuarios/' + miUUID + '/perfil').on('value', s => {
+    var p = s.val() || {}; totalViajes = p.total_viajes || 0; estrellasMias = p.estrellas || '5.0';
+    $('info-historial').innerText = '★ ' + estrellasMias + '  ·  ' + totalViajes + ' viajes';
+    $('act-total').innerText = totalViajes; $('act-estrellas').innerText = '★ ' + estrellasMias; $('perf-est').innerText = '★ ' + estrellasMias;
+  });
+  var n = localStorage.getItem('nombreCliente');
+  if (!n) abrirVelo('velo-nombre'); else $('saludo').innerText = 'Hola, ' + n;
+  var vA = localStorage.getItem('idViajeActivo');
+  if (vA) reconectarViaje(vA); else mostrarHoja('h-inicio');
+}
+
+function guardarNombre() {
+  var n = $('inputNombre').value.trim(); if (n.length < 3) return;
+  localStorage.setItem('nombreCliente', n); $('saludo').innerText = 'Hola, ' + n; cerrarVelo('velo-nombre');
+}
+
+function validarYPedir() {
+  if (!navigator.onLine) { aviso('No tienes internet', 'error'); return; }
+  var b = $('btnPedir'); b.disabled = true; b.innerText = 'Ubicándote…';
+  navigator.geolocation.getCurrentPosition(pos => {
+    var lat = pos.coords.latitude, lon = pos.coords.longitude;
+    ponerMiPos(lat, lon);
+    idViaje = 'V-' + miUUID.replace('tel_', '');
+    var ref = $('referencia').value.trim();
+    database.ref('viajes/' + idViaje).set({
+      cliente: { lat, lon }, nombre_cliente: localStorage.getItem('nombreCliente') || 'Cliente', cliente_uid: miUUID,
+      cliente_tel: localStorage.getItem('telCliente') || '', cliente_historial: totalViajes, cliente_estrellas: estrellasMias,
+      referencia: ref, estado: 'esperando', timestamp: firebase.database.ServerValue.TIMESTAMP
+    }).then(() => {
+      localStorage.setItem('idViajeActivo', idViaje);
+      reconectarViaje(idViaje);
+      clearTimeout(temporizadorAutolimpieza);
+      temporizadorAutolimpieza = setTimeout(() => {
+        var id = idViaje;
+        database.ref('viajes/' + id).once('value', s => {
+          if (s.val() && s.val().estado === 'esperando') {
+            database.ref('viajes/' + id).off(); database.ref('viajes/' + id).remove();
+            localStorage.removeItem('idViajeActivo'); idViaje = null;
+            aviso('No hubo choferes disponibles. Intenta de nuevo.', 'error'); mostrarHoja('h-inicio'); revisarRed();
+          }
+        });
+      }, TIEMPO_ESPERA);
+    }).catch(() => { revisarRed(); aviso('No se pudo pedir el taxi', 'error'); });
+  }, () => { aviso('Activa tu ubicación (GPS)', 'error'); revisarRed(); }, { enableHighAccuracy: true, timeout: 15000 });
+}
+
+function reconectarViaje(id) {
+  idViaje = id; mostrarHoja('h-buscando');
+  database.ref('viajes/' + id).on('value', snap => {
+    var v = snap.val();
+    if (!v) {
+      database.ref('viajes/' + id).off();
+      localStorage.removeItem('idViajeActivo'); idViaje = null; ultimoViaje = null;
+      if (markerChofer) { map.removeLayer(markerChofer); markerChofer = null; }
+      if (choferInfo) abrirTerminado(); else { mostrarHoja('h-inicio'); revisarRed(); }
+      return;
+    }
+    if (v.cliente && !isNaN(v.cliente.lat)) ponerMiPos(v.cliente.lat, v.cliente.lon);
+    $('ref-buscando').innerText = v.referencia ? '“' + v.referencia + '”' : '';
+    if (!v.chofer) { mostrarHoja('h-buscando'); if (miPos) map.setView(miPos, 16); return; }
+
+    clearTimeout(temporizadorAutolimpieza);
+    var nuevo = !choferInfo;
+    choferInfo = { economico: String(v.chofer.economico || ''), nombre: v.chofer.nombre || 'Chofer' };
+    if (nuevo) { vibrar([200, 100, 200]); hablar('Tu taxi va en camino'); pintarChofer(); }
+    mostrarHoja('h-viaje');
+    var llego = v.estado === 'chofer_llego';
+    $('banner-llego').style.display = llego ? 'block' : 'none';
+    $('etapa-llego').classList.toggle('on', llego);
+    $('estado-viaje').innerText = llego ? 'Tu chofer te está esperando' : 'Tu chofer va en camino';
+    if (llego && !vozLlegada) { vozLlegada = true; vibrar([400, 150, 400, 150, 400]); hablar('Tu taxi ha llegado'); }
+
+    if (!isNaN(v.chofer.lat)) {
+      var pc = [v.chofer.lat, v.chofer.lon];
+      if (markerChofer) markerChofer.setLatLng(pc); else markerChofer = L.marker(pc, { icon: iconoTaxi }).addTo(map);
+      if (sigueAlChofer && markerCliente) map.fitBounds(L.latLngBounds([markerChofer.getLatLng(), markerCliente.getLatLng()]), { padding: [60, 60], maxZoom: 17 });
+    }
+    ultimoViaje = v; evaluarSenal(v);
+  });
+}
+
+function pintarChofer() {
+  $('avatar-chofer').innerHTML = avatarHtml(choferInfo.nombre, choferInfo.economico, 56);
+  $('chofer-nombre').innerText = choferInfo.nombre;
+  $('chofer-unidad').innerText = 'Unidad ' + choferInfo.economico;
+  database.ref('choferes/' + choferInfo.economico + '/perfil/estrellas').once('value', s => {
+    if (s.val() && choferInfo) $('chofer-unidad').innerText = 'Unidad ' + choferInfo.economico + '  ·  ★ ' + s.val();
+  });
+}
+
+database.ref('.info/serverTimeOffset').on('value', s => { offsetServidor = s.val() || 0; });
+setInterval(() => { if (ultimoViaje) evaluarSenal(ultimoViaje); }, 10000);
+function evaluarSenal(v) {
+  var b = $('banner-senal');
+  if (!v || !v.chofer || isNaN(v.chofer.lat) || v.estado === 'chofer_llego') { b.style.display = 'none'; if (markerChofer) markerChofer.setOpacity(1); return; }
+  var edad = v.chofer.ts ? Math.max(0, (Date.now() + offsetServidor) - v.chofer.ts) : 0;
+  var perdida = v.chofer.sin_senal === true || edad > 120000;
+  if (!perdida) { b.style.display = 'none'; if (markerChofer) markerChofer.setOpacity(1); return; }
+  if (markerChofer) markerChofer.setOpacity(0.5);
+  var dist = (markerCliente && markerChofer) ? markerChofer.getLatLng().distanceTo(markerCliente.getLatLng()) : null;
+  var min = Math.max(1, Math.round(edad / 60000));
+  b.innerText = dist !== null && dist < 500 ? 'Tu chofer está muy cerca, pero perdió señal' : 'El chofer perdió señal · última posición hace ' + min + ' min';
+  b.style.display = 'block';
+}
 
 function ejecutarCancelacion() {
-  if (!navigator.onLine) { mostrarAviso("Sin internet para cancelar", "error"); return; }
-  if (temporizadorAutolimpieza) clearTimeout(temporizadorAutolimpieza);
-  cerrarConfirmacion();
-  database.ref('viajes/' + idViaje).update({ estado: "cancelado_por_cliente" }).then(() => {
+  cerrarVelo('velo-cancelar');
+  if (!navigator.onLine) { aviso('Sin internet para cancelar', 'error'); return; }
+  clearTimeout(temporizadorAutolimpieza);
+  var id = idViaje;
+  database.ref('viajes/' + id).update({ estado: 'cancelado_por_cliente' }).then(() => {
     setTimeout(() => {
-      database.ref('viajes/' + idViaje).off();
-      database.ref('viajes/' + idViaje).remove().then(() => {
-        localStorage.removeItem("idViajeActivo");
-        location.reload();
+      database.ref('viajes/' + id).off();
+      database.ref('viajes/' + id).remove().then(() => {
+        localStorage.removeItem('idViajeActivo'); idViaje = null; choferInfo = null; ultimoViaje = null;
+        if (markerChofer) { map.removeLayer(markerChofer); markerChofer = null; }
+        mostrarHoja('h-inicio'); revisarRed(); aviso('Viaje cancelado');
       });
     }, 1000);
   });
 }
 
-function monitorearRed() {
-  const btn = document.getElementById('btnPedir');
-  const statusText = document.getElementById('status-viaje');
-  function actualizarEstadoRed() {
-    if (navigator.onLine) {
-      btn.disabled = false;
-      if (!localStorage.getItem("idViajeActivo")) { btn.innerText = "🚖 SOLICITAR TAXI"; statusText.innerText = "Listo para pedir"; }
-    } else {
-      btn.disabled = true; btn.innerText = "🚫 SIN CONEXIÓN"; statusText.innerText = "Esperando internet...";
-      mostrarAviso("Sin internet", "error");
-    }
-  }
-  window.addEventListener('online', actualizarEstadoRed); window.addEventListener('offline', actualizarEstadoRed);
-  actualizarEstadoRed();
+function compartirViaje() {
+  if (!choferInfo) return;
+  var txt = 'Voy en taxi.\nChofer: ' + choferInfo.nombre + '\nUnidad: ' + choferInfo.economico + (miPos ? '\nMi ubicación: https://maps.google.com/?q=' + miPos[0] + ',' + miPos[1] : '');
+  if (navigator.share) navigator.share({ text: txt }).catch(() => {});
+  else window.open('https://wa.me/?text=' + encodeURIComponent(txt));
 }
 
-async function activarMantenerEncendido() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){} }
-
-function navegar(dest, el) {
-  document.querySelectorAll('.seccion-full').forEach(s => s.style.display = 'none');
-  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-  el.classList.add('active');
-  if(dest === 'actividad') document.getElementById('sec-actividad').style.display = 'block';
-  if(dest === 'perfil') {
-    document.getElementById('sec-perfil').style.display = 'block';
-    document.getElementById('perf-id').innerText = localStorage.getItem('telCliente') || (miUUID || '').replace('tel_', '');
-    document.getElementById('perf-nom').innerText = localStorage.getItem("nombreCliente") || "Sin nombre";
-  }
-}
-
-function iniciarAppCliente() {
-  monitorearRed(); activarMantenerEncendido();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') activarMantenerEncendido(); });
-
-  database.ref('usuarios/' + miUUID + '/perfil').on('value', snap => {
-    let p = snap.val() || {}; totalViajesRealizados = p.total_viajes || 0; estrellasActuales = p.estrellas || "5.0";
-    document.getElementById('info-historial').innerText = "⭐ " + estrellasActuales + " · " + totalViajesRealizados + " viajes";
-    document.getElementById('txt-historial-v').innerText = "Has completado " + totalViajesRealizados + " viajes.";
-  });
-
-  var n = localStorage.getItem("nombreCliente");
-  document.getElementById('areaPedido').style.display = 'block';
-  if(!n) { document.getElementById('registro').style.display = 'block'; document.getElementById('interfazReal').style.display = 'none'; }
-  else { document.getElementById('registro').style.display = 'none'; document.getElementById('interfazReal').style.display = 'block'; document.getElementById('nombre-usuario').innerText = "Hola, " + n + " 👋"; var vA = localStorage.getItem("idViajeActivo"); if(vA) reconectarViaje(vA); }
-
-}
-
-function guardarNombre() { var n = document.getElementById('inputNombre').value.trim(); if(n.length > 2) { localStorage.setItem("nombreCliente", n); location.reload(); } else { mostrarAviso("Nombre muy corto", "error"); } }
-
-function validarYPedir() {
-  if (!navigator.onLine) { mostrarAviso("No tienes internet", "error"); return; }
-  var b = document.getElementById('btnPedir'); b.innerHTML = '<span class="buscando-wrap"><span class="buscando-orbe"></span><span class="buscando-orbe"></span><span class="buscando-orbe"></span></span>'; b.disabled = true;
-
-  navigator.geolocation.getCurrentPosition((pos) => {
-    let lat = pos.coords.latitude, lon = pos.coords.longitude; idViaje = "V-" + miUUID.replace("tel_", "");
-    database.ref('viajes/' + idViaje).set({ cliente: {lat, lon}, nombre_cliente: localStorage.getItem("nombreCliente"), cliente_uid: miUUID, cliente_tel: (localStorage.getItem("telCliente") || ""), cliente_historial: totalViajesRealizados, cliente_estrellas: estrellasActuales, estado: "esperando", timestamp: firebase.database.ServerValue.TIMESTAMP }).then(() => {
-      localStorage.setItem("idViajeActivo", idViaje);
-      reconectarViaje(idViaje);
-      if (temporizadorAutolimpieza) clearTimeout(temporizadorAutolimpieza);
-      temporizadorAutolimpieza = setTimeout(() => {
-        database.ref('viajes/' + idViaje).once('value', (s) => {
-          if (s.val() && s.val().estado === 'esperando') {
-            database.ref('viajes/' + idViaje).remove();
-            localStorage.removeItem("idViajeActivo");
-            mostrarAviso("Tiempo agotado: No hay choferes", "error");
-            setTimeout(() => location.reload(), 3000);
-          }
-        });
-      }, 300000);
-    }).catch(() => { b.disabled = false; b.innerText = "🚖 SOLICITAR TAXI"; });
-  }, () => { mostrarAviso("Activa el GPS", "error"); b.innerText = "🚖 SOLICITAR TAXI"; b.disabled = false; }, { enableHighAccuracy: true, timeout: 15000 });
-}
-
-function reconectarViaje(id) {
-  idViaje = id; document.getElementById('btnPedir').style.display = 'none';
-  document.getElementById('status-viaje').innerHTML = '<span class="buscando-wrap"><span class="buscando-orbe"></span><span class="buscando-orbe"></span><span class="buscando-orbe"></span></span> Buscando chofer';
-
-  database.ref('viajes/' + id).on('value', (snap) => {
-    var v = snap.val();
-    if(!v) {
-      localStorage.removeItem("idViajeActivo");
-      if (choferInfoActual) { abrirModalCalificacion(); return; }
-      location.reload();
-      return;
-    }
-    if (v.chofer && v.chofer.economico) { choferInfoActual = { economico: v.chofer.economico, nombre: v.chofer.nombre }; }
-    if (v.estado === 'chofer_llego' || v.estado === 'en_curso') {
-      if (temporizadorAutolimpieza) clearTimeout(temporizadorAutolimpieza);
-      document.getElementById('btnCancelarUI').style.display = 'none';
-    } else if (navigator.onLine) {
-      document.getElementById('btnCancelarUI').style.display = 'block';
-    }
-
-    if (v.estado === 'chofer_llego') {
-      document.getElementById('alertaLlegada').style.display = 'block';
-      document.getElementById('status-viaje').innerText = "🚨 EL TAXI ESTÁ AFUERA";
-      if (!vozLlegadaActivada) { avisarConVoz("Tu taxi ha llegado."); vozLlegadaActivada = true; }
-    } else if (v.estado === 'en_curso') {
-      document.getElementById('status-viaje').innerText = "\uD83D\uDE97 CHOFER EN CAMINO";
-    } else if (v.estado === 'esperando' && !v.chofer) {
-      document.getElementById('status-viaje').innerHTML = '<span class="buscando-wrap"><span class="buscando-orbe"></span><span class="buscando-orbe"></span><span class="buscando-orbe"></span></span> Buscando chofer';
-    }
-
-    if(v.cliente && !isNaN(v.cliente.lat)) { var pC = [v.cliente.lat, v.cliente.lon]; if (markerCliente) markerCliente.setLatLng(pC); else markerCliente = L.marker(pC, {icon: iconoPasajero}).addTo(map); if(!markerChofer) map.setView(pC, 16); }
-    if(v.chofer && !isNaN(v.chofer.lat)) {
-      document.getElementById('cardChofer').style.display = 'block'; document.getElementById('infoChofer').innerHTML = `<div style="display:flex; align-items:center; gap:12px;">${avatarChofer(v.chofer.nombre, v.chofer.economico, 52)}<div><b>${escaparHtml(v.chofer.nombre)}</b> en camino<br><small style="color:var(--text-dim);">Unidad: ${escaparHtml(v.chofer.economico)}</small></div></div>`;
-      if (v.estado === 'esperando' || v.estado === 'aceptado') { document.getElementById('status-viaje').innerText = "🚗 CHOFER EN CAMINO"; }
-      if (markerChofer) markerChofer.setLatLng([v.chofer.lat, v.chofer.lon]); else markerChofer = L.marker([v.chofer.lat, v.chofer.lon], {icon: iconoTaxiVio}).addTo(map);
-      ultimoViaje = v; evaluarSenalChofer(v);
-    }
-  });
-}
-
-var ultimoViaje = null, offsetServidor = 0;
-database.ref('.info/serverTimeOffset').on('value', function(s){ offsetServidor = s.val() || 0; });
-setInterval(function(){ if (ultimoViaje) evaluarSenalChofer(ultimoViaje); }, 10000);
-
-function evaluarSenalChofer(v) {
-  if (!v || !v.chofer || isNaN(v.chofer.lat)) return;
-  if (v.estado === 'chofer_llego') { if (markerChofer) markerChofer.setOpacity(1); return; }
-  var edad = v.chofer.ts ? Math.max(0, (Date.now() + offsetServidor) - v.chofer.ts) : 0;
-  var perdida = v.chofer.sin_senal === true || edad > 120000;
-  if (!perdida) { if (markerChofer) markerChofer.setOpacity(1); return; }
-  if (markerChofer) markerChofer.setOpacity(0.5);
-  var st = document.getElementById('status-viaje');
-  var dist = (markerCliente && markerChofer) ? markerChofer.getLatLng().distanceTo(markerCliente.getLatLng()) : null;
-  var min = Math.max(1, Math.round(edad / 60000));
-  if (dist !== null && dist < 500) { st.innerText = "\uD83D\uDCE1 Tu chofer est\u00E1 muy cerca (perdi\u00F3 se\u00F1al)"; }
-  else { st.innerText = "\uD83D\uDCE1 El chofer perdi\u00F3 se\u00F1al \u00B7 \u00FAltima posici\u00F3n hace " + min + " min"; }
-}
-
-function abrirModalCalificacion() {
-  setEstrellaCliente(5);
-  document.getElementById('calif-avatar').innerHTML = choferInfoActual ? avatarChofer(choferInfoActual.nombre, choferInfoActual.economico, 72) : '';
-  document.getElementById('txt-chofer-calificar').innerText = choferInfoActual ? ("Chofer: " + choferInfoActual.nombre) : "";
-  document.getElementById('modal-calificar').style.display = 'flex';
-}
-
+/* ===== VIAJE TERMINADO Y CALIFICACIÓN ===== */
 var ETIQ_BUENAS = [["buen_trato","Buen trato"],["manejo_cuidadoso","Manejó con cuidado"],["unidad_limpia","Unidad limpia"],["llego_rapido","Llegó rápido"],["conoce_zona","Conoce la zona"]];
 var ETIQ_MALAS = [["manejo_brusco","Manejo brusco"],["tardo_mucho","Tardó mucho"],["unidad_sucia","Unidad sucia"],["mal_trato","Mal trato"]];
-var etiquetasMarcadas = {};
-function setEstrellaCliente(n) {
-  estrellaClienteSeleccionada = n;
-  document.querySelectorAll('#estrellas-calificar span').forEach(s => { s.classList.toggle('activa', parseInt(s.dataset.n) <= n); });
-  etiquetasMarcadas = {};
+var calif = 5, marcadas = {};
+function abrirTerminado() {
+  $('fin-avatar').innerHTML = avatarHtml(choferInfo.nombre, choferInfo.economico, 72);
+  $('fin-nombre').innerText = choferInfo.nombre; $('fin-unidad').innerText = 'Unidad ' + choferInfo.economico;
+  setEstrellas(5); $('terminado').style.display = 'flex';
+}
+function setEstrellas(n) {
+  calif = n; marcadas = {};
+  document.querySelectorAll('#estrellas span').forEach(s => s.classList.toggle('on', parseInt(s.dataset.n) <= n));
   var lista = n <= 3 ? ETIQ_MALAS : ETIQ_BUENAS;
-  document.getElementById('calif-pregunta').innerText = n <= 3 ? "¿Qué salió mal?" : "¿Qué te gustó?";
-  document.getElementById('calif-chips').innerHTML = lista.map(e => `<button class="chip" data-id="${e[0]}" onclick="toggleEtiqueta(this)">${e[1]}</button>`).join('');
+  $('fin-pregunta').innerText = n <= 3 ? '¿Qué salió mal?' : '¿Qué te gustó?';
+  $('fin-chips').innerHTML = lista.map(e => `<button class="chip" data-id="${e[0]}" onclick="marcar(this)">${e[1]}</button>`).join('');
 }
-function toggleEtiqueta(el) {
-  var id = el.dataset.id;
-  if (etiquetasMarcadas[id]) { delete etiquetasMarcadas[id]; el.classList.remove('sel'); }
-  else { etiquetasMarcadas[id] = true; el.classList.add('sel'); }
-}
-
-function enviarCalificacionChofer() {
-  if (!choferInfoActual) { document.getElementById('modal-calificar').style.display = 'none'; location.reload(); return; }
-  var calif = estrellaClienteSeleccionada > 0 ? estrellaClienteSeleccionada : 5;
-
-  if (!navigator.onLine) {
-    // Sin internet para calificar: no bloqueamos al cliente, solo cerramos y seguimos
-    document.getElementById('modal-calificar').style.display = 'none';
-    choferInfoActual = null;
-    location.reload();
-    return;
+function marcar(el) { var id = el.dataset.id; if (marcadas[id]) { delete marcadas[id]; el.classList.remove('sel'); } else { marcadas[id] = true; el.classList.add('sel'); } }
+function enviarCalificacion() {
+  var eco = choferInfo && choferInfo.economico;
+  if (eco && navigator.onLine) {
+    Object.keys(marcadas).forEach(id => database.ref('choferes/' + eco + '/etiquetas/' + id).set(firebase.database.ServerValue.increment(1)));
+    database.ref('choferes/' + eco + '/perfil').transaction(p => {
+      if (!p) return { total_viajes: 1, puntos_acumulados: calif, estrellas: calif.toFixed(1) };
+      p.total_viajes = (p.total_viajes || 0) + 1; p.puntos_acumulados = (p.puntos_acumulados || 0) + calif;
+      p.estrellas = (p.puntos_acumulados / p.total_viajes).toFixed(1); return p;
+    });
   }
-
-  Object.keys(etiquetasMarcadas).forEach(id => {
-    database.ref('choferes/' + choferInfoActual.economico + '/etiquetas/' + id).set(firebase.database.ServerValue.increment(1));
-  });
-  database.ref('choferes/' + choferInfoActual.economico + '/perfil').transaction(p => {
-    if (!p) { return { total_viajes: 1, puntos_acumulados: calif, estrellas: parseFloat(calif).toFixed(1) }; }
-    p.total_viajes = (p.total_viajes || 0) + 1;
-    p.puntos_acumulados = (p.puntos_acumulados || 0) + calif;
-    p.estrellas = (p.puntos_acumulados / p.total_viajes).toFixed(1);
-    return p;
-  }, () => {
-    document.getElementById('modal-calificar').style.display = 'none';
-    choferInfoActual = null;
-    location.reload();
-  });
+  cerrarTerminado();
+}
+function cerrarTerminado() {
+  $('terminado').style.display = 'none'; choferInfo = null; vozLlegada = false; sigueAlChofer = true;
+  $('referencia').value = ''; revisarGuardar(); mostrarHoja('h-inicio'); revisarRed();
+  if (miPos) map.setView(miPos, 17);
 }
 
 /* ===== SESIÓN CON CÓDIGO POR WHATSAPP ===== */
-function escaparHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function avatarChofer(nombre, eco, tam) {
-  var ini = escaparHtml(String(nombre || '?').trim().charAt(0).toUpperCase());
-  var e = encodeURIComponent(String(eco || ''));
-  return `<div class="avatar-chofer" style="width:${tam}px;height:${tam}px;font-size:${Math.round(tam*0.42)}px;">${ini}${e ? `<img src="${API_TAXI}foto/ver/${e}" alt="" onerror="this.remove()">` : ''}</div>`;
-}
 async function postApi(ruta, cuerpo) {
   try {
     var r = await fetch(API_TAXI + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
@@ -602,45 +582,39 @@ async function postApi(ruta, cuerpo) {
   } catch (e) { return [false, { error: 'Sin conexión, intenta de nuevo' }]; }
 }
 var telLogin = '', esperaReenvio = 0, timerReenvio = null;
-function errorLogin(m) { document.getElementById('login-error').innerText = m || ''; }
-function mostrarLogin() {
-  document.getElementById('pantalla-login').style.display = 'flex';
-  document.getElementById('areaPedido').style.display = 'none';
-}
-function cambiarNumero() { document.getElementById('login-paso1').style.display = 'block'; document.getElementById('login-paso2').style.display = 'none'; errorLogin(''); }
+function errorLogin(m) { var e = $('login-error'); e.innerText = m || ''; e.style.display = m ? 'block' : 'none'; }
+function cambiarNumero() { $('login-paso1').style.display = 'block'; $('login-paso2').style.display = 'none'; errorLogin(''); }
 function tickReenvio() {
-  var b = document.getElementById('btn-reenviar');
+  var b = $('btn-reenviar');
   if (esperaReenvio > 0) { b.disabled = true; b.innerText = 'Reenviar en ' + esperaReenvio + 's'; esperaReenvio--; timerReenvio = setTimeout(tickReenvio, 1000); }
   else { b.disabled = false; b.innerText = 'Reenviar código'; }
 }
 async function pedirCodigo() {
-  var t = document.getElementById('login-tel').value.replace(/\D/g, '');
+  var t = $('login-tel').value.replace(/\D/g, '');
   if (t.length !== 10) { errorLogin('Escribe tu número a 10 dígitos'); return; }
   telLogin = t; errorLogin('');
-  var b = document.getElementById('btn-enviar-codigo'); b.disabled = true; b.innerText = 'ENVIANDO…';
+  var b = $('btn-enviar-codigo'); b.disabled = true; b.innerText = 'Enviando…';
   var [ok, j] = await postApi('otp/solicitar', { tel: t });
-  b.disabled = false; b.innerText = 'ENVIAR CÓDIGO';
+  b.disabled = false; b.innerText = 'Enviar código';
   if (!ok) { errorLogin(j.error || 'No se pudo enviar el código'); return; }
-  document.getElementById('login-paso1').style.display = 'none';
-  document.getElementById('login-paso2').style.display = 'block';
-  document.getElementById('login-txt-codigo').innerText = 'Te lo mandamos por WhatsApp al ' + t + '.';
-  document.getElementById('login-codigo').value = '';
-  document.getElementById('login-codigo').focus();
+  $('login-paso1').style.display = 'none'; $('login-paso2').style.display = 'block';
+  $('login-txt-codigo').innerText = 'Escribe el código que te llegó por WhatsApp al ' + t + '.';
+  $('login-codigo').value = ''; $('login-codigo').focus();
   clearTimeout(timerReenvio); esperaReenvio = 60; tickReenvio();
 }
 async function verificarCodigo() {
-  var c = document.getElementById('login-codigo').value.replace(/\D/g, '');
+  var c = $('login-codigo').value.replace(/\D/g, '');
   if (c.length !== 6) { errorLogin('El código es de 6 dígitos'); return; }
   errorLogin('');
-  var b = document.getElementById('btn-entrar'); b.disabled = true; b.innerText = 'ENTRANDO…';
+  var b = $('btn-entrar'); b.disabled = true; b.innerText = 'Entrando…';
   var [ok, j] = await postApi('otp/verificar', { tel: telLogin, codigo: c });
-  if (!ok) { b.disabled = false; b.innerText = 'ENTRAR'; errorLogin(j.error || 'Código incorrecto'); return; }
+  if (!ok) { b.disabled = false; b.innerText = 'Entrar'; errorLogin(j.error || 'Código incorrecto'); return; }
   try {
     await firebase.auth().signInWithCustomToken(j.token);
     localStorage.setItem('telCliente', telLogin);
     location.reload();
   } catch (e) {
-    b.disabled = false; b.innerText = 'ENTRAR'; cambiarNumero();
+    b.disabled = false; b.innerText = 'Entrar'; cambiarNumero();
     errorLogin('No se pudo iniciar sesión (' + (e.message || e) + '). Pide otro código.');
   }
 }
@@ -650,16 +624,17 @@ function cerrarSesion() {
     location.reload();
   });
 }
+
 var appIniciada = false;
 function arrancar() {
-  setTimeout(() => { document.getElementById('splash-screen').style.opacity = '0'; setTimeout(() => document.getElementById('splash-screen').style.visibility = 'hidden', 600); }, 2200);
+  aplicarTema();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  setTimeout(() => { $('splash').style.opacity = '0'; setTimeout(() => { $('splash').style.display = 'none'; map.invalidateSize(); }, 500); }, 1600);
   firebase.auth().onAuthStateChanged(user => {
-    if (!user) { mostrarLogin(); return; }
+    if (!user) { $('pantalla-login').style.display = 'flex'; return; }
     miUUID = user.uid;
-    document.getElementById('pantalla-login').style.display = 'none';
-    database.ref('baneados/' + miUUID).on('value', s => {
-      document.getElementById('pantalla-bloqueo').style.display = s.exists() ? 'flex' : 'none';
-    });
+    $('pantalla-login').style.display = 'none';
+    database.ref('baneados/' + miUUID).on('value', s => { $('pantalla-bloqueo').style.display = s.exists() ? 'flex' : 'none'; });
     if (!appIniciada) { appIniciada = true; iniciarAppCliente(); }
   });
 }
