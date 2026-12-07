@@ -163,9 +163,25 @@ input:focus{ border-color: var(--lav); }
 .estrellas-calificar span { color: #4a4756; cursor: pointer; transition: color .15s, transform .1s; padding: 0 2px; }
 .estrellas-calificar span.activa { color: #ffca28; }
 .estrellas-calificar span:active { transform: scale(0.9); }
+
+/* LOGIN / BLOQUEO */
+.pantalla-full{ position:fixed; inset:0; z-index:9000; background: radial-gradient(circle at 50% 30%, #221d30 0%, #0d0d0f 72%); display:none; flex-direction:column; justify-content:center; padding:28px; text-align:left; }
+.pantalla-full h2{ font-family:var(--font-display); font-weight:800; font-size:30px; margin:0 0 8px; letter-spacing:-0.01em; }
+.pantalla-full p{ color:var(--text-dim); font-size:15px; line-height:1.45; margin:0 0 22px; }
+.tel-wrap{ display:flex; align-items:center; gap:8px; }
+.tel-wrap span{ color:var(--text-dim); font-weight:700; padding:0 4px 10px; }
+.link-lav{ color:var(--lav); font-weight:700; font-size:14px; background:none; border:none; padding:12px 0; font-family:var(--font-body); }
+.link-lav:disabled{ color:var(--text-faint); }
+.error-login{ color:var(--red); font-size:14px; font-weight:600; min-height:20px; margin-top:6px; }
+.avatar-chofer{ width:52px; height:52px; border-radius:50%; background:#2c2a32; color:var(--amber); display:flex; align-items:center; justify-content:center; font-family:var(--font-display); font-weight:800; font-size:22px; overflow:hidden; flex-shrink:0; position:relative; }
+.avatar-chofer img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.chips{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:4px 0 14px; }
+.chip{ background:#2c2a32; color:var(--text); border:none; border-radius:20px; padding:10px 14px; font-size:13px; font-weight:600; font-family:var(--font-body); }
+.chip.sel{ background:var(--lav); color:#14121a; }
+.btn-salir{ background:transparent; color:var(--red); border:1px solid rgba(255,92,92,0.4); padding:14px; border-radius:12px; width:100%; margin-top:16px; font-weight:700; font-family:var(--font-body); }
 </style>
 </head>
-<body onload="iniciarAppCliente()">
+<body onload="arrancar()">
 
 <div id="notificacion" class="notif-ok"></div>
 
@@ -192,6 +208,7 @@ input:focus{ border-color: var(--lav); }
 
 <div id="modal-calificar">
   <div class="calificar-caja glass-card">
+    <div id="calif-avatar" style="display:flex; justify-content:center; margin-bottom:10px;"></div>
     <h3>¿Cómo estuvo tu viaje?</h3>
     <p style="color:var(--text-dim); font-size:14px; font-family:var(--font-body); margin:0;" id="txt-chofer-calificar"></p>
     <div class="estrellas-calificar" id="estrellas-calificar">
@@ -201,10 +218,39 @@ input:focus{ border-color: var(--lav); }
       <span onclick="setEstrellaCliente(4)" data-n="4">★</span>
       <span onclick="setEstrellaCliente(5)" data-n="5">★</span>
     </div>
+    <div id="calif-pregunta" style="color:var(--text-dim); font-size:13px; margin-bottom:8px;"></div>
+    <div class="chips" id="calif-chips"></div>
     <button class="btn-pedido" style="margin-top:4px;" onclick="enviarCalificacionChofer()">ENVIAR CALIFICACIÓN</button>
   </div>
 </div>
 
+
+<div id="pantalla-login" class="pantalla-full">
+  <div class="eyebrow" style="margin-bottom:10px;">Bienvenido</div>
+  <div id="login-paso1">
+    <h2>Tu taxi</h2>
+    <p>Ingresa tu número de celular. Te mandaremos un código por WhatsApp.</p>
+    <div class="tel-wrap"><span>+52</span><input type="tel" id="login-tel" inputmode="numeric" maxlength="10" placeholder="Número a 10 dígitos"></div>
+    <button class="btn-pedido" id="btn-enviar-codigo" onclick="pedirCodigo()">ENVIAR CÓDIGO</button>
+  </div>
+  <div id="login-paso2" style="display:none;">
+    <h2>Escribe el código</h2>
+    <p id="login-txt-codigo"></p>
+    <input type="tel" id="login-codigo" inputmode="numeric" maxlength="6" placeholder="Código de 6 dígitos" autocomplete="one-time-code">
+    <button class="btn-pedido" id="btn-entrar" onclick="verificarCodigo()">ENTRAR</button>
+    <div style="display:flex; justify-content:space-between;">
+      <button class="link-lav" onclick="cambiarNumero()">Cambiar número</button>
+      <button class="link-lav" id="btn-reenviar" onclick="pedirCodigo()">Reenviar código</button>
+    </div>
+  </div>
+  <div class="error-login" id="login-error"></div>
+</div>
+
+<div id="pantalla-bloqueo" class="pantalla-full">
+  <h2>Cuenta suspendida</h2>
+  <p>Tu número no puede pedir viajes por ahora. Si crees que es un error, comunícate con la base de taxis.</p>
+  <button class="link-lav" onclick="cerrarSesion()">Cerrar sesión</button>
+</div>
 
 <div id="splash-screen">
   <div class="splash-mark">🚖</div>
@@ -249,7 +295,7 @@ input:focus{ border-color: var(--lav); }
   <h2>Mi perfil</h2>
   <div class="glass-card" style="padding:6px 22px;">
     <div class="perfil-row">
-      <span style="color:var(--text-faint); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em;">ID de pasajero</span>
+      <span style="color:var(--text-faint); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em;">Teléfono</span>
       <span id="perf-id" style="color:var(--lav); font-family:monospace; font-size:14px;"></span>
     </div>
     <div class="perfil-row">
@@ -257,6 +303,7 @@ input:focus{ border-color: var(--lav); }
       <span id="perf-nom" style="font-size:15px; font-weight:700; font-family:var(--font-display);"></span>
     </div>
   </div>
+  <button class="btn-salir" onclick="if(confirm('¿Cerrar sesión? Tendrás que volver a entrar con tu número y un código por WhatsApp.')) cerrarSesion()">CERRAR SESIÓN</button>
 </div>
 
 <nav class="nav-didi">
@@ -274,13 +321,14 @@ input:focus{ border-color: var(--lav); }
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script>
-var firebaseConfig = { apiKey: "AIzaSyATLT5_woN8KO8-_E4_Nl7bEMlJGFI4uUQ", authDomain: "taxiotimac.firebaseapp.com", databaseURL: "https://taxiotimac-default-rtdb.firebaseio.com", projectId: "taxiotimac", storageBucket: "taxiotimac.firebasestorage.app", messagingSenderId: "533983007458", appId: "1:533983007458:web:254cef6b46c01a1718c4bb" };
+var firebaseConfig = { apiKey: "AIzaSyATlT5_woN8KO8-_E4_Nl7bEMlJGFI4uUQ", authDomain: "taxiotimac.firebaseapp.com", databaseURL: "https://taxiotimac-default-rtdb.firebaseio.com", projectId: "taxiotimac", storageBucket: "taxiotimac.firebasestorage.app", messagingSenderId: "533983007458", appId: "1:533983007458:web:254cef6b46c01a1718c4bb" };
 firebase.initializeApp(firebaseConfig);
 var database = firebase.database();
 
-var miUUID = localStorage.getItem("otimac_uuid") || ("ID-" + Math.floor(100000 + Math.random() * 900000));
-localStorage.setItem("otimac_uuid", miUUID);
+var miUUID = null; // se asigna al iniciar sesión: "tel_XXXXXXXXXX"
+var API_TAXI = 'https://taxi.warclibmusic.cc.cd/api/';
 
 var map = L.map('map', {zoomControl: false}).setView([23.6345, -102.5528], 17);
 L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
@@ -381,7 +429,7 @@ function navegar(dest, el) {
   if(dest === 'actividad') document.getElementById('sec-actividad').style.display = 'block';
   if(dest === 'perfil') {
     document.getElementById('sec-perfil').style.display = 'block';
-    document.getElementById('perf-id').innerText = miUUID;
+    document.getElementById('perf-id').innerText = localStorage.getItem('telCliente') || (miUUID || '').replace('tel_', '');
     document.getElementById('perf-nom').innerText = localStorage.getItem("nombreCliente") || "Sin nombre";
   }
 }
@@ -401,7 +449,6 @@ function iniciarAppCliente() {
   if(!n) { document.getElementById('registro').style.display = 'block'; document.getElementById('interfazReal').style.display = 'none'; }
   else { document.getElementById('registro').style.display = 'none'; document.getElementById('interfazReal').style.display = 'block'; document.getElementById('nombre-usuario').innerText = "Hola, " + n + " 👋"; var vA = localStorage.getItem("idViajeActivo"); if(vA) reconectarViaje(vA); }
 
-  setTimeout(() => { document.getElementById('splash-screen').style.opacity = '0'; setTimeout(() => document.getElementById('splash-screen').style.visibility = 'hidden', 600); }, 2200);
 }
 
 function guardarNombre() { var n = document.getElementById('inputNombre').value.trim(); if(n.length > 2) { localStorage.setItem("nombreCliente", n); location.reload(); } else { mostrarAviso("Nombre muy corto", "error"); } }
@@ -411,8 +458,8 @@ function validarYPedir() {
   var b = document.getElementById('btnPedir'); b.innerHTML = '<span class="buscando-wrap"><span class="buscando-orbe"></span><span class="buscando-orbe"></span><span class="buscando-orbe"></span></span>'; b.disabled = true;
 
   navigator.geolocation.getCurrentPosition((pos) => {
-    let lat = pos.coords.latitude, lon = pos.coords.longitude; idViaje = miUUID.replace("ID-", "V-");
-    database.ref('viajes/' + idViaje).set({ cliente: {lat, lon}, nombre_cliente: localStorage.getItem("nombreCliente"), cliente_uid: miUUID, cliente_historial: totalViajesRealizados, cliente_estrellas: estrellasActuales, estado: "esperando", timestamp: firebase.database.ServerValue.TIMESTAMP }).then(() => {
+    let lat = pos.coords.latitude, lon = pos.coords.longitude; idViaje = "V-" + miUUID.replace("tel_", "");
+    database.ref('viajes/' + idViaje).set({ cliente: {lat, lon}, nombre_cliente: localStorage.getItem("nombreCliente"), cliente_uid: miUUID, cliente_tel: (localStorage.getItem("telCliente") || ""), cliente_historial: totalViajesRealizados, cliente_estrellas: estrellasActuales, estado: "esperando", timestamp: firebase.database.ServerValue.TIMESTAMP }).then(() => {
       localStorage.setItem("idViajeActivo", idViaje);
       reconectarViaje(idViaje);
       if (temporizadorAutolimpieza) clearTimeout(temporizadorAutolimpieza);
@@ -462,7 +509,7 @@ function reconectarViaje(id) {
 
     if(v.cliente && !isNaN(v.cliente.lat)) { var pC = [v.cliente.lat, v.cliente.lon]; if (markerCliente) markerCliente.setLatLng(pC); else markerCliente = L.marker(pC, {icon: iconoPasajero}).addTo(map); if(!markerChofer) map.setView(pC, 16); }
     if(v.chofer && !isNaN(v.chofer.lat)) {
-      document.getElementById('cardChofer').style.display = 'block'; document.getElementById('infoChofer').innerHTML = `<b>${v.chofer.nombre}</b> en camino<br><small style="color:var(--text-dim);">Unidad: ${v.chofer.economico}</small>`;
+      document.getElementById('cardChofer').style.display = 'block'; document.getElementById('infoChofer').innerHTML = `<div style="display:flex; align-items:center; gap:12px;">${avatarChofer(v.chofer.nombre, v.chofer.economico, 52)}<div><b>${escaparHtml(v.chofer.nombre)}</b> en camino<br><small style="color:var(--text-dim);">Unidad: ${escaparHtml(v.chofer.economico)}</small></div></div>`;
       if (v.estado === 'esperando' || v.estado === 'aceptado') { document.getElementById('status-viaje').innerText = "🚗 CHOFER EN CAMINO"; }
       if (markerChofer) markerChofer.setLatLng([v.chofer.lat, v.chofer.lon]); else markerChofer = L.marker([v.chofer.lat, v.chofer.lon], {icon: iconoTaxiVio}).addTo(map);
       ultimoViaje = v; evaluarSenalChofer(v);
@@ -489,15 +536,27 @@ function evaluarSenalChofer(v) {
 }
 
 function abrirModalCalificacion() {
-  estrellaClienteSeleccionada = 0;
-  document.querySelectorAll('#estrellas-calificar span').forEach(s => s.classList.remove('activa'));
+  setEstrellaCliente(5);
+  document.getElementById('calif-avatar').innerHTML = choferInfoActual ? avatarChofer(choferInfoActual.nombre, choferInfoActual.economico, 72) : '';
   document.getElementById('txt-chofer-calificar').innerText = choferInfoActual ? ("Chofer: " + choferInfoActual.nombre) : "";
   document.getElementById('modal-calificar').style.display = 'flex';
 }
 
+var ETIQ_BUENAS = [["buen_trato","Buen trato"],["manejo_cuidadoso","Manejó con cuidado"],["unidad_limpia","Unidad limpia"],["llego_rapido","Llegó rápido"],["conoce_zona","Conoce la zona"]];
+var ETIQ_MALAS = [["manejo_brusco","Manejo brusco"],["tardo_mucho","Tardó mucho"],["unidad_sucia","Unidad sucia"],["mal_trato","Mal trato"]];
+var etiquetasMarcadas = {};
 function setEstrellaCliente(n) {
   estrellaClienteSeleccionada = n;
   document.querySelectorAll('#estrellas-calificar span').forEach(s => { s.classList.toggle('activa', parseInt(s.dataset.n) <= n); });
+  etiquetasMarcadas = {};
+  var lista = n <= 3 ? ETIQ_MALAS : ETIQ_BUENAS;
+  document.getElementById('calif-pregunta').innerText = n <= 3 ? "¿Qué salió mal?" : "¿Qué te gustó?";
+  document.getElementById('calif-chips').innerHTML = lista.map(e => `<button class="chip" data-id="${e[0]}" onclick="toggleEtiqueta(this)">${e[1]}</button>`).join('');
+}
+function toggleEtiqueta(el) {
+  var id = el.dataset.id;
+  if (etiquetasMarcadas[id]) { delete etiquetasMarcadas[id]; el.classList.remove('sel'); }
+  else { etiquetasMarcadas[id] = true; el.classList.add('sel'); }
 }
 
 function enviarCalificacionChofer() {
@@ -512,6 +571,9 @@ function enviarCalificacionChofer() {
     return;
   }
 
+  Object.keys(etiquetasMarcadas).forEach(id => {
+    database.ref('choferes/' + choferInfoActual.economico + '/etiquetas/' + id).set(firebase.database.ServerValue.increment(1));
+  });
   database.ref('choferes/' + choferInfoActual.economico + '/perfil').transaction(p => {
     if (!p) { return { total_viajes: 1, puntos_acumulados: calif, estrellas: parseFloat(calif).toFixed(1) }; }
     p.total_viajes = (p.total_viajes || 0) + 1;
@@ -522,6 +584,83 @@ function enviarCalificacionChofer() {
     document.getElementById('modal-calificar').style.display = 'none';
     choferInfoActual = null;
     location.reload();
+  });
+}
+
+/* ===== SESIÓN CON CÓDIGO POR WHATSAPP ===== */
+function escaparHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function avatarChofer(nombre, eco, tam) {
+  var ini = escaparHtml(String(nombre || '?').trim().charAt(0).toUpperCase());
+  var e = encodeURIComponent(String(eco || ''));
+  return `<div class="avatar-chofer" style="width:${tam}px;height:${tam}px;font-size:${Math.round(tam*0.42)}px;">${ini}${e ? `<img src="${API_TAXI}foto/ver/${e}" alt="" onerror="this.remove()">` : ''}</div>`;
+}
+async function postApi(ruta, cuerpo) {
+  try {
+    var r = await fetch(API_TAXI + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    return [r.ok, j];
+  } catch (e) { return [false, { error: 'Sin conexión, intenta de nuevo' }]; }
+}
+var telLogin = '', esperaReenvio = 0, timerReenvio = null;
+function errorLogin(m) { document.getElementById('login-error').innerText = m || ''; }
+function mostrarLogin() {
+  document.getElementById('pantalla-login').style.display = 'flex';
+  document.getElementById('areaPedido').style.display = 'none';
+}
+function cambiarNumero() { document.getElementById('login-paso1').style.display = 'block'; document.getElementById('login-paso2').style.display = 'none'; errorLogin(''); }
+function tickReenvio() {
+  var b = document.getElementById('btn-reenviar');
+  if (esperaReenvio > 0) { b.disabled = true; b.innerText = 'Reenviar en ' + esperaReenvio + 's'; esperaReenvio--; timerReenvio = setTimeout(tickReenvio, 1000); }
+  else { b.disabled = false; b.innerText = 'Reenviar código'; }
+}
+async function pedirCodigo() {
+  var t = document.getElementById('login-tel').value.replace(/\D/g, '');
+  if (t.length !== 10) { errorLogin('Escribe tu número a 10 dígitos'); return; }
+  telLogin = t; errorLogin('');
+  var b = document.getElementById('btn-enviar-codigo'); b.disabled = true; b.innerText = 'ENVIANDO…';
+  var [ok, j] = await postApi('otp/solicitar', { tel: t });
+  b.disabled = false; b.innerText = 'ENVIAR CÓDIGO';
+  if (!ok) { errorLogin(j.error || 'No se pudo enviar el código'); return; }
+  document.getElementById('login-paso1').style.display = 'none';
+  document.getElementById('login-paso2').style.display = 'block';
+  document.getElementById('login-txt-codigo').innerText = 'Te lo mandamos por WhatsApp al ' + t + '.';
+  document.getElementById('login-codigo').value = '';
+  document.getElementById('login-codigo').focus();
+  clearTimeout(timerReenvio); esperaReenvio = 60; tickReenvio();
+}
+async function verificarCodigo() {
+  var c = document.getElementById('login-codigo').value.replace(/\D/g, '');
+  if (c.length !== 6) { errorLogin('El código es de 6 dígitos'); return; }
+  errorLogin('');
+  var b = document.getElementById('btn-entrar'); b.disabled = true; b.innerText = 'ENTRANDO…';
+  var [ok, j] = await postApi('otp/verificar', { tel: telLogin, codigo: c });
+  if (!ok) { b.disabled = false; b.innerText = 'ENTRAR'; errorLogin(j.error || 'Código incorrecto'); return; }
+  try {
+    await firebase.auth().signInWithCustomToken(j.token);
+    localStorage.setItem('telCliente', telLogin);
+    location.reload();
+  } catch (e) {
+    b.disabled = false; b.innerText = 'ENTRAR'; cambiarNumero();
+    errorLogin('No se pudo iniciar sesión (' + (e.message || e) + '). Pide otro código.');
+  }
+}
+function cerrarSesion() {
+  firebase.auth().signOut().finally(() => {
+    ['telCliente', 'nombreCliente', 'idViajeActivo', 'otimac_uuid'].forEach(k => localStorage.removeItem(k));
+    location.reload();
+  });
+}
+var appIniciada = false;
+function arrancar() {
+  setTimeout(() => { document.getElementById('splash-screen').style.opacity = '0'; setTimeout(() => document.getElementById('splash-screen').style.visibility = 'hidden', 600); }, 2200);
+  firebase.auth().onAuthStateChanged(user => {
+    if (!user) { mostrarLogin(); return; }
+    miUUID = user.uid;
+    document.getElementById('pantalla-login').style.display = 'none';
+    database.ref('baneados/' + miUUID).on('value', s => {
+      document.getElementById('pantalla-bloqueo').style.display = s.exists() ? 'flex' : 'none';
+    });
+    if (!appIniciada) { appIniciada = true; iniciarAppCliente(); }
   });
 }
 </script>

@@ -252,6 +252,13 @@ html, body {
 .instalar-caja p{ font-family: var(--font-body); color: var(--text-dim); font-size:13px; margin: 0 0 18px; line-height:1.4; }
 .btn-instalar-ahora{ background: linear-gradient(135deg, var(--lav) 0%, #9c81c9 100%); color:#14121a; border:none; padding:15px; border-radius:14px; width:100%; font-family:var(--font-display); font-weight:800; font-size:14px; text-transform:uppercase; letter-spacing:0.02em; box-shadow: 0 8px 22px rgba(179,157,219,0.28); }
 .btn-instalar-luego{ background:transparent; border:none; color:var(--text-faint); padding:12px; width:100%; margin-top:8px; font-family:var(--font-body); font-size:13px; font-weight:600; }
+
+/* MI FOTO */
+.sidebar-avatar{ position:relative; overflow:hidden; }
+.sidebar-avatar img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.foto-editor{ width:260px; height:260px; border-radius:50%; overflow:hidden; margin:10px auto; border:3px solid var(--lav); touch-action:none; background:#2c2a32; }
+.foto-editor canvas{ width:260px; height:260px; display:block; }
+.btn-tel{ border:none; padding:13px; border-radius:12px; font-weight:800; width:50%; color:white; font-family:var(--font-display); }
 </style>
 </head>
 <body onload="iniciarAppCentral()" id="app-body">
@@ -309,6 +316,10 @@ html, body {
       <div class="sidebar-edit-hint">Editar datos ›</div>
     </div>
   </div>
+  <div class="sidebar-panel" style="cursor:pointer;" onclick="abrirMiFoto()">
+    <div class="sidebar-perfil-nombre">📷 Mi foto</div>
+    <div class="sidebar-perfil-eco" id="estado-mi-foto">La que ven los pasajeros</div>
+  </div>
 </div>
 
 <div id="map"></div>
@@ -326,7 +337,7 @@ html, body {
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/Raruto/leaflet-rotate@master/dist/leaflet-rotate-js.js"></script>
 <script>
-var firebaseConfig = { apiKey: "AIzaSyATLT5_woN8KO8-_E4_Nl7bEMlJGFI4uUQ", authDomain: "taxiotimac.firebaseapp.com", databaseURL: "https://taxiotimac-default-rtdb.firebaseio.com", projectId: "taxiotimac", storageBucket: "taxiotimac.firebasestorage.app", messagingSenderId: "533983007458", appId: "1:533983007458:web:254cef6b46c01a1718c4bb" };
+var firebaseConfig = { apiKey: "AIzaSyATlT5_woN8KO8-_E4_Nl7bEMlJGFI4uUQ", authDomain: "taxiotimac.firebaseapp.com", databaseURL: "https://taxiotimac-default-rtdb.firebaseio.com", projectId: "taxiotimac", storageBucket: "taxiotimac.firebasestorage.app", messagingSenderId: "533983007458", appId: "1:533983007458:web:254cef6b46c01a1718c4bb" };
 firebase.initializeApp(firebaseConfig);
 var database = firebase.database();
 
@@ -470,7 +481,7 @@ L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
 function verificarEstadoChofer() {
   var n = localStorage.getItem("choferNombre"), e = localStorage.getItem("choferEco");
   if(!n) { abrirModal(`<div class="modal-title">REGISTRO OTIMAC</div><input type="text" id="regN" class="modal-input" placeholder="Tu nombre"><input type="number" id="regE" class="modal-input" placeholder="Número económico"><button class="modal-btn btn-primario" onclick="saveReg()">Entrar</button>`); }
-  else { document.getElementById('displayNombre').innerText = n; document.getElementById('displayEco').innerText = e; document.getElementById('avatarIniciales').innerText = n.trim().charAt(0).toUpperCase(); if(localStorage.getItem("modoTrabajoActivo") === "true") { document.getElementById('checkTrabajo').checked = true; toggleTrabajo(); if(localStorage.getItem("idViajeChoferActivo")) reconectarViajeChofer(localStorage.getItem("idViajeChoferActivo")); } }
+  else { document.getElementById('displayNombre').innerText = n; document.getElementById('displayEco').innerText = e; (function(av){ var tn = av.firstChild && av.firstChild.nodeType === 3 ? av.firstChild : av.insertBefore(document.createTextNode(''), av.firstChild); tn.nodeValue = n.trim().charAt(0).toUpperCase(); })(document.getElementById('avatarIniciales')); if(localStorage.getItem("modoTrabajoActivo") === "true") { document.getElementById('checkTrabajo').checked = true; toggleTrabajo(); if(localStorage.getItem("idViajeChoferActivo")) reconectarViajeChofer(localStorage.getItem("idViajeChoferActivo")); } }
 }
 
 function saveReg() { let n = document.getElementById('regN').value, e = document.getElementById('regE').value; if(n && e) { localStorage.setItem("choferNombre", n); localStorage.setItem("choferEco", e); location.reload(); } }
@@ -572,8 +583,8 @@ function renderizarListaPedidos(pedidos) {
         contenedor.innerHTML += `
           <div class="pedido-card" onmousedown="verDondeEstaElCliente(${cli.lat}, ${cli.lon}); dibujarRutaAlCliente(${cli.lat}, ${cli.lon});" onmouseup="soltarVistaCliente()" ontouchstart="verDondeEstaElCliente(${cli.lat}, ${cli.lon}); dibujarRutaAlCliente(${cli.lat}, ${cli.lon});" ontouchend="soltarVistaCliente()">
             <div style="float: right;"><span class="reloj-tag">⏳ ${m}:${s < 10 ? '0' : ''}${s}</span><span class="distancia-tag">📍 ${km} km</span></div>
-            <div class="badge-confianza">Verificado</div><br>
-            <b style="font-size: 17px; font-family: var(--font-display); font-weight: 700;">${pedidos[id].nombre_cliente}</b><br>
+            ${String(pedidos[id].cliente_uid || '').startsWith('tel_') ? '<div class="badge-confianza">✓ Número verificado</div><br>' : ''}
+            <b style="font-size: 17px; font-family: var(--font-display); font-weight: 700;">${escaparHtml(pedidos[id].nombre_cliente)}</b><br>
             <div style="font-size: 11px; color: var(--lav); font-weight: bold; margin-top: 2px; margin-bottom: 5px;">
               HISTORIAL: ${pedidos[id].cliente_historial || 0} VIAJES
             </div>
@@ -660,8 +671,17 @@ function dibujarInterfazYRuta(lat, lon, id) {
         <button style="background:#33ccff;color:white;border:none;padding:13px;border-radius:12px;font-weight:800;width:50%;font-family:var(--font-display);" onclick="window.open('https://www.waze.com/ul?ll=${lat},${lon}&navigate=yes')">🚙 WAZE</button>
         <button style="background:#4285F4;color:white;border:none;padding:13px;border-radius:12px;font-weight:800;width:50%;font-family:var(--font-display);" onclick="window.open('https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving')">📍 MAPS</button>
       </div>
+      <div id="contacto-cliente" style="display:none;gap:10px;margin-bottom:10px;"></div>
       <button class="btn-cancelar" onclick="terminarViaje('${id}')">FINALIZAR SERVICIO</button>
     </div>`;
+  database.ref('viajes/' + id + '/cliente_tel').once('value', s => {
+    var tel = String(s.val() || '').replace(/\D/g, '').slice(-10);
+    var c = document.getElementById('contacto-cliente');
+    if (!c || tel.length !== 10) return;
+    c.innerHTML = `<button class="btn-tel" style="background:#276EF1;" onclick="location.href='tel:+52${tel}'">📞 LLAMAR</button>
+      <button class="btn-tel" style="background:#25D366;" onclick="window.open('https://wa.me/52${tel}')">💬 WHATSAPP</button>`;
+    c.style.display = 'flex';
+  });
 
   if(markerCliente) map.removeLayer(markerCliente);
   markerCliente = L.marker([lat, lon], {icon: iconoPasajero}).addTo(map);
@@ -732,6 +752,118 @@ function confFin(id) {
     database.ref('viajes/' + id).remove().then(() => location.reload());
   });
 }
+
+/* ===== UTILIDADES ===== */
+function escaparHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ===== MI FOTO (revisada por el administrador) ===== */
+var API_FOTO = 'https://taxi.warclibmusic.cc.cd/api/foto/';
+var fotoImg = null, fotoEscala = 1, fotoDx = 0, fotoDy = 0, FOTO_V = 260;
+var fotoPunteros = {}, fotoDistIni = 0, fotoEscalaIni = 1;
+
+function ecoActual() { return localStorage.getItem("choferEco") || ""; }
+
+function escucharMiFoto() {
+  var eco = ecoActual(); if (!eco) return;
+  database.ref('choferes/' + eco + '/foto').on('value', s => {
+    var f = s.val() || {};
+    var est = document.getElementById('estado-mi-foto');
+    if (est) est.innerText = f.pendiente ? 'En revisión' : f.rechazada ? 'Rechazada: sube otra' : f.v ? 'Aprobada ✓' : 'La que ven los pasajeros';
+    var av = document.getElementById('avatarIniciales');
+    var vieja = av.querySelector('img'); if (vieja) vieja.remove();
+    if (f.v) { var im = document.createElement('img'); im.src = API_FOTO + 'ver/' + encodeURIComponent(eco) + '?v=' + f.v; im.onerror = () => im.remove(); av.appendChild(im); }
+  });
+}
+
+function abrirMiFoto() {
+  if (!ecoActual()) return;
+  fotoImg = null;
+  abrirModal(`<div class="modal-title">MI FOTO</div>
+    <p style="font-size:13px;color:var(--text-dim);">Los pasajeros verán tu foto cuando aceptes su viaje. Que se vea tu cara de frente y con buena luz. El administrador la revisa antes de publicarla.</p>
+    <div id="foto-zona" style="display:none;">
+      <div class="foto-editor"><canvas id="foto-canvas" width="520" height="520"></canvas></div>
+      <p style="font-size:12px;color:var(--text-dim);margin:4px 0;">Pellizca o usa la barra para acercar · arrastra para acomodar</p>
+      <input type="range" id="foto-zoom" min="100" max="500" value="100" style="width:100%;" oninput="fotoEscala=this.value/100; limitarFoto(); dibujarFoto();">
+      <button class="modal-btn btn-primario" id="btn-enviar-foto" onclick="enviarMiFoto()">ENVIAR PARA REVISIÓN</button>
+    </div>
+    <input type="file" id="foto-camara" accept="image/*" capture="user" style="display:none;" onchange="cargarMiFoto(this.files[0])">
+    <input type="file" id="foto-galeria" accept="image/*" style="display:none;" onchange="cargarMiFoto(this.files[0])">
+    <button class="modal-btn btn-primario" onclick="document.getElementById('foto-camara').click()">📷 TOMAR FOTO</button>
+    <button class="modal-btn" style="margin-top:8px;" onclick="document.getElementById('foto-galeria').click()">🖼️ ELEGIR DE LA GALERÍA</button>
+    <button class="modal-btn" style="margin-top:8px;" onclick="cerrarModal()">CERRAR</button>`);
+}
+
+function cargarMiFoto(archivo) {
+  if (!archivo) return;
+  var url = URL.createObjectURL(archivo);
+  var im = new Image();
+  im.onload = () => {
+    fotoImg = im; fotoEscala = 1; fotoDx = 0; fotoDy = 0;
+    document.getElementById('foto-zoom').value = 100;
+    document.getElementById('foto-zona').style.display = 'block';
+    prepararGestosFoto(); dibujarFoto();
+  };
+  im.onerror = () => mostrarAviso("No se pudo abrir la imagen", "error");
+  im.src = url;
+}
+
+function fotoLlenar() { return FOTO_V / Math.min(fotoImg.naturalWidth, fotoImg.naturalHeight); }
+function limitarFoto() {
+  var f = fotoLlenar() * fotoEscala;
+  var mx = Math.max(0, (fotoImg.naturalWidth * f - FOTO_V) / 2), my = Math.max(0, (fotoImg.naturalHeight * f - FOTO_V) / 2);
+  fotoDx = Math.min(mx, Math.max(-mx, fotoDx)); fotoDy = Math.min(my, Math.max(-my, fotoDy));
+}
+function dibujarFoto() {
+  var cv = document.getElementById('foto-canvas'); if (!cv || !fotoImg) return;
+  var ctx = cv.getContext('2d'), k = cv.width / FOTO_V, f = fotoLlenar() * fotoEscala;
+  var w = fotoImg.naturalWidth * f, h = fotoImg.naturalHeight * f;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(fotoImg, (FOTO_V / 2 + fotoDx - w / 2) * k, (FOTO_V / 2 + fotoDy - h / 2) * k, w * k, h * k);
+}
+function prepararGestosFoto() {
+  var cv = document.getElementById('foto-canvas');
+  if (cv.dataset.listo) return; cv.dataset.listo = '1';
+  fotoPunteros = {};
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); fotoPunteros[e.pointerId] = { x: e.clientX, y: e.clientY }; iniciarPinch(); });
+  cv.addEventListener('pointermove', e => {
+    var p = fotoPunteros[e.pointerId]; if (!p) return;
+    var ids = Object.keys(fotoPunteros);
+    if (ids.length === 1) { fotoDx += e.clientX - p.x; fotoDy += e.clientY - p.y; }
+    p.x = e.clientX; p.y = e.clientY;
+    if (ids.length >= 2) {
+      var a = fotoPunteros[ids[0]], b = fotoPunteros[ids[1]];
+      var d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (fotoDistIni > 0) { fotoEscala = Math.min(5, Math.max(1, fotoEscalaIni * d / fotoDistIni)); document.getElementById('foto-zoom').value = Math.round(fotoEscala * 100); }
+    }
+    limitarFoto(); dibujarFoto();
+  });
+  var fin = e => { delete fotoPunteros[e.pointerId]; iniciarPinch(); };
+  cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+}
+function iniciarPinch() {
+  var ids = Object.keys(fotoPunteros);
+  if (ids.length >= 2) { var a = fotoPunteros[ids[0]], b = fotoPunteros[ids[1]]; fotoDistIni = Math.hypot(a.x - b.x, a.y - b.y); fotoEscalaIni = fotoEscala; }
+  else fotoDistIni = 0;
+}
+
+function enviarMiFoto() {
+  if (!fotoImg) return;
+  var f = fotoLlenar() * fotoEscala, medio = FOTO_V / (2 * f);
+  var cx = fotoImg.naturalWidth / 2 - fotoDx / f, cy = fotoImg.naturalHeight / 2 - fotoDy / f;
+  var out = document.createElement('canvas'); out.width = 720; out.height = 720;
+  out.getContext('2d').drawImage(fotoImg, cx - medio, cy - medio, medio * 2, medio * 2, 0, 0, 720, 720);
+  var b = document.getElementById('btn-enviar-foto'); b.disabled = true; b.innerText = 'ENVIANDO…';
+  out.toBlob(async blob => {
+    try {
+      var r = await fetch(API_FOTO + 'subir?eco=' + encodeURIComponent(ecoActual()), { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+      var j = {}; try { j = await r.json(); } catch (e) {}
+      if (r.ok) { cerrarModal(); mostrarAviso("Foto enviada, queda en revisión", "ok"); }
+      else { b.disabled = false; b.innerText = 'ENVIAR PARA REVISIÓN'; mostrarAviso(j.error || "No se pudo enviar", "error"); }
+    } catch (e) { b.disabled = false; b.innerText = 'ENVIAR PARA REVISIÓN'; mostrarAviso("Sin conexión, intenta de nuevo", "error"); }
+  }, 'image/jpeg', 0.85);
+}
+
+escucharMiFoto();
 </script>
 </body>
 </html>
