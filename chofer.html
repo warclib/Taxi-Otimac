@@ -1,338 +1,179 @@
 <!DOCTYPE html>
-<html lang="es" style="background-color: #0d0d0f;">
+<html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Chofer - Otimac 🚖</title>
-<link rel="manifest" href="manifest-chofer.json">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Chofer</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0d0d0f">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest-chofer.json">
+<link rel="apple-touch-icon" href="logo.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#0d0d0f;
-  --surface: rgba(20,18,24,0.72);
-  --border: rgba(179,157,219,0.22);
-  --lav:#b39ddb;
-  --lav-dim: rgba(179,157,219,0.14);
-  --amber:#e8a870;
-  --green:#00c853;
-  --red:#ff5c5c;
-  --gold:#ffca28;
-  --text:#f2f0f5;
-  --text-dim:#8b8794;
-  --text-faint:#5a5762;
-  --font-display:'Sora', 'Segoe UI', sans-serif;
-  --font-body:'Inter', 'Segoe UI', sans-serif;
+  --azul:#276EF1; --oro:#FFB400;
+  --fondo:#F6F6F6; --cristal:#FFFFFF; --texto:#000000; --tenue:#6B6B6B; --borde:rgba(0,0,0,0.12);
+  --boton:#000000; --boton-texto:#FFFFFF; --gris:#EEEEEE; --deshab:#D0D0D0;
+  --rojo:#E11900; --verde:#05944F;
 }
-/* PREVENCIÓN DE PARPADEO */
-html, body {
-  background-color: var(--bg) !important;
-  margin: 0; padding: 0; overflow: hidden; height: 100%; width: 100%;
-  font-family: var(--font-body); text-align: center; color: var(--text);
+html.oscuro{
+  --fondo:#000000; --cristal:#1C1C1E; --texto:#FFFFFF; --tenue:#A0A0A8; --borde:rgba(255,255,255,0.2);
+  --boton:#FFFFFF; --boton-texto:#000000; --gris:#2C2C2E; --deshab:#3A3A3C;
+  --rojo:#FF5C4D; --verde:#06C167;
 }
-#map { height: 100vh; width: 100%; z-index: 1; background: var(--bg) !important; filter: saturate(0.55) brightness(0.75) contrast(1.05); }
-.leaflet-container { background: var(--bg) !important; }
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+::-webkit-scrollbar{ display:none; }
+html,body{ margin:0; height:100%; }
+body{ font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background:var(--fondo); color:var(--texto); overflow:hidden; }
+button{ font-family:inherit; cursor:pointer; }
+input{ font-family:inherit; }
 
-#splash-screen {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background: radial-gradient(circle at 50% 40%, #221d30 0%, #0d0d0f 72%);
-  display: flex; flex-direction: column;
-  justify-content: center; align-items: center; z-index: 10000;
-  transition: opacity 0.6s ease, visibility 0.6s;
-}
-.splash-mark{ font-size: 60px; filter: drop-shadow(0 8px 24px rgba(179,157,219,0.35)); animation: floatMark 2.4s ease-in-out infinite; }
-@keyframes floatMark{ 0%,100%{ transform: translateY(0);} 50%{ transform: translateY(-8px);} }
-.splash-word{ color: var(--text); font-family: var(--font-display); font-size: 24px; font-weight: 800; letter-spacing: 0.06em; margin-top: 14px; }
-.texto-carga { color: var(--text-faint); font-weight: 600; margin-top: 6px; letter-spacing: 2px; font-size: 11px; text-transform: uppercase; font-family: var(--font-body); }
+#map{ position:absolute; inset:0; z-index:1; background:var(--gris); }
+html.oscuro #map .leaflet-tile-pane{ filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }
+.leaflet-control-attribution{ display:none; }
 
-/* BOTÓN MENÚ */
-#btn-menu {
-  position: fixed; top: 15px; right: 15px; z-index: 5000;
-  background: rgba(179, 157, 219, 0.16);
-  color: var(--text); border: 1px solid rgba(255, 255, 255, 0.14);
-  width: 46px; height: 46px; border-radius: 50%;
-  font-size: 22px; cursor: pointer;
-  backdrop-filter: blur(8px);
-  display: flex; align-items: center; justify-content: center;
-  transition: 0.25s; box-shadow: 0 6px 18px rgba(0,0,0,0.35);
-}
-#btn-menu:active{ transform: scale(0.94); }
+/* BARRA SUPERIOR */
+#arriba{ position:fixed; top:0; left:0; right:0; z-index:400; display:flex; align-items:center; gap:10px; padding:calc(12px + env(safe-area-inset-top)) 16px 12px; pointer-events:none; }
+#arriba > *{ pointer-events:auto; }
+.circulo{ width:46px; height:46px; border-radius:50%; border:none; background:var(--cristal); color:var(--texto); box-shadow:0 2px 10px rgba(0,0,0,0.2); font-size:20px; display:flex; align-items:center; justify-content:center; }
+.pildora{ display:flex; align-items:center; gap:8px; background:var(--cristal); color:var(--texto); border-radius:23px; height:46px; padding:0 16px; box-shadow:0 2px 10px rgba(0,0,0,0.2); font-size:15px; font-weight:600; }
+.punto{ width:10px; height:10px; border-radius:50%; background:var(--rojo); }
+.punto.on{ background:var(--verde); }
+#pild-hoy{ margin-left:auto; font-size:13px; height:36px; padding:0 12px; }
+#recentrar{ position:fixed; right:16px; z-index:400; }
 
-#sidebar {
-  position: fixed; top: 0; right: -320px;
-  width: 288px; height: 100%;
-  background: rgba(12, 11, 15, 0.94);
-  z-index: 4500; transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  padding: 0 0 20px 0; text-align: left;
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-  border-left: 1px solid rgba(255, 255, 255, 0.07);
-  display: flex; flex-direction: column;
-}
-#sidebar.active { right: 0; box-shadow: -18px 0 50px rgba(0,0,0,0.55); }
+/* BOTÓN GO */
+#go{ position:fixed; left:50%; transform:translateX(-50%); z-index:450; width:92px; height:92px; border-radius:50%; border:6px solid rgba(39,110,241,0.25);
+  background:var(--azul); color:#fff; font-size:26px; font-weight:800; box-shadow:0 6px 20px rgba(39,110,241,0.45); }
 
-.sidebar-header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 20px 20px 18px 20px;
-  border-bottom: 1px solid rgba(255,255,255,0.06);
-  margin-bottom: 6px;
-}
-.sidebar-title { font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: 0.02em; color: var(--text); }
-.sidebar-close {
-  width: 32px; height: 32px; border-radius: 50%;
-  background: rgba(255,255,255,0.06); border: none; color: var(--text-dim);
-  font-size: 16px; display: flex; align-items: center; justify-content: center;
-  cursor: pointer; transition: 0.2s;
-}
-.sidebar-close:active { background: rgba(255,255,255,0.12); transform: scale(0.92); }
+/* HOJA INFERIOR */
+#hoja{ position:fixed; left:0; right:0; bottom:0; z-index:500; background:var(--cristal); border-radius:20px 20px 0 0; box-shadow:0 -6px 24px rgba(0,0,0,0.12);
+  padding:0 16px calc(16px + env(safe-area-inset-bottom)); max-height:62vh; overflow-y:auto; }
+.agarre{ height:28px; display:flex; align-items:center; justify-content:center; }
+.agarre i{ width:42px; height:4px; border-radius:2px; background:var(--deshab); }
+.titulo{ font-size:22px; font-weight:700; margin:0; }
+.sub{ color:var(--tenue); font-size:14px; margin:2px 0 0; }
+.btn{ width:100%; height:52px; border-radius:8px; border:none; background:var(--boton); color:var(--boton-texto); font-size:16px; font-weight:600; margin-top:10px; }
+.btn:disabled{ background:var(--deshab); color:var(--tenue); }
+.btn.gris{ background:var(--gris); color:var(--texto); }
+.btn.verde{ background:var(--verde); color:#fff; }
+.btn.azul{ background:var(--azul); color:#fff; }
+.btn.wa{ background:#25D366; color:#fff; }
+.dos{ display:flex; gap:10px; } .dos .btn{ flex:1; }
+.link{ background:none; border:none; color:var(--tenue); font-size:14px; font-weight:500; padding:12px 16px; display:block; margin:0 auto; }
 
-.sidebar-section-label {
-  font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
-  color: var(--text-faint); padding: 0 20px; margin: 14px 0 8px 0; font-family: var(--font-body);
-}
+/* TARJETA DE PEDIDO */
+.pedido{ background:var(--cristal); border:1px solid var(--borde); border-radius:12px; padding:16px; margin:6px 0; }
+.pedido.sel{ border:2px solid var(--azul); }
+.fila{ display:flex; align-items:center; }
+.verif{ color:var(--azul); font-size:13px; font-weight:600; margin-top:2px; }
+.aceptar{ position:relative; overflow:hidden; height:56px; border-radius:8px; border:none; background:var(--boton); color:var(--boton-texto); width:100%; font-size:17px; font-weight:600; margin-top:16px; }
+.aceptar i{ position:absolute; left:0; top:0; bottom:0; background:rgba(128,128,128,0.25); }
+.aceptar span{ position:relative; }
+.radar{ position:relative; width:64px; height:64px; margin:8px auto; }
+.radar i{ position:absolute; inset:0; border-radius:50%; border:2px solid var(--azul); opacity:0; animation:onda 2.1s infinite; }
+.radar i:nth-child(2){ animation-delay:.7s; } .radar i:nth-child(3){ animation-delay:1.4s; }
+.radar b{ position:absolute; inset:26px; border-radius:50%; background:var(--azul); }
+@keyframes onda{ 0%{ transform:scale(.3); opacity:.8; } 100%{ transform:scale(1.3); opacity:0; } }
 
-.sidebar-panel {
-  margin: 0 16px 12px 16px;
-  background: rgba(255,255,255,0.035);
-  border: 1px solid rgba(255,255,255,0.07);
-  border-radius: 16px; padding: 16px;
-  transition: 0.2s;
-}
-.sidebar-panel.destacado { border-color: rgba(179,157,219,0.35); background: var(--lav-dim); }
-
-.sidebar-row { display: flex; align-items: center; justify-content: space-between; }
-.sidebar-estado-txt { display: flex; align-items: center; gap: 8px; }
-.sidebar-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); transition: 0.3s; box-shadow: 0 0 8px rgba(255,92,92,0.6); }
-.sidebar-dot.on { background: #00e676; box-shadow: 0 0 8px rgba(0,230,118,0.6); }
-.sidebar-estado-nombre { font-weight: 800; font-size: 13px; font-family: var(--font-display); letter-spacing: 0.02em; color: var(--red); transition: 0.3s; }
-.sidebar-gps-sub { font-size: 11px; color: var(--text-faint); margin-top: 4px; font-family: var(--font-body); }
-
-.sw-toggle { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; }
-.sw-toggle input { opacity: 0; width: 0; height: 0; }
-.sw-slider {
-  position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
-  background-color: #3a3742; transition: .3s; border-radius: 34px;
-  box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
-}
-.sw-slider::before {
-  content: ""; position: absolute; height: 20px; width: 20px; left: 3px; bottom: 3px;
-  background-color: white; transition: .3s; border-radius: 50%;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.3);
-}
-
-.sidebar-perfil-item {
-  display: flex; align-items: center; gap: 12px; cursor: pointer;
-}
-.sidebar-avatar {
-  width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
-  background: linear-gradient(135deg, var(--lav), #7c5cb8);
-  display: flex; align-items: center; justify-content: center;
-  font-family: var(--font-display); font-weight: 800; font-size: 16px; color: #14121a;
-}
-.sidebar-perfil-nombre { font-weight: 700; font-size: 14px; font-family: var(--font-display); color: var(--text); }
-.sidebar-perfil-eco { font-size: 12px; color: var(--text-dim); font-family: var(--font-body); margin-top: 1px; }
-.sw-toggle input:checked + .sw-slider { background-color: #00c853; }
-.sw-toggle input:checked + .sw-slider::before { transform: translateX(20px); }
-
-.sidebar-estado-nombre.conectado { color: #00e676; }
-.sidebar-gps-sub.on { color: #00e676; }
-#overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.62); display: none; z-index: 4000; backdrop-filter: blur(2px); }
-#interfaz { position: fixed; bottom: 0; left: 0; right: 0; z-index: 2000; padding: 10px; }
-
-.panel-pedidos {
-  background: var(--surface);
-  backdrop-filter: blur(18px);
-  padding: 12px 16px;
-  border-radius: 24px 24px 0 0;
-  border-top: 1px solid var(--border);
-  box-shadow: 0 -12px 44px rgba(0,0,0,0.6);
-  max-height: 35vh;
-  overflow-y: auto;
-}
-#titulo-panel{ font-family: var(--font-display); font-weight: 700; letter-spacing:-0.01em; color: var(--text); }
-
-.pedido-card {
-  padding: 14px;
-  background: rgba(255, 255, 255, 0.035);
-  margin: 10px 0;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  text-align: left;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.badge-confianza{ display:inline-block; font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color: var(--lav); background: var(--lav-dim); padding: 3px 8px; border-radius: 6px; margin-top:2px; }
-
-/* --- DESLIZADOR --- */
-.slider-aceptar-container {
-  position: relative; width: 100%; height: 50px;
-  background: #241c33; border-radius: 25px;
-  margin-top: 12px; overflow: hidden;
-  display: flex; align-items: center;
-  border: 1px solid var(--lav); touch-action: none;
-  box-shadow: inset 0 2px 6px rgba(0,0,0,0.35);
-}
-.slider-rastro-verde {
-  position: absolute; left: 0; top: 0; height: 100%;
-  background: linear-gradient(90deg, #00c853, #69f0ae);
-  width: 0%; z-index: 1;
-}
-.slider-text {
-  position: absolute; width: 100%; text-align: center;
-  color: var(--text); font-weight: 700; font-size: 11px;
-  font-family: var(--font-body);
-  z-index: 2; pointer-events: none; text-transform: uppercase;
-  letter-spacing: 1px;
-}
-.slider-input {
-  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  appearance: none; -webkit-appearance: none; background: transparent;
-  z-index: 3; margin: 0; outline: none;
-  cursor: pointer;
-  touch-action: pan-x;
-  -webkit-tap-highlight-color: transparent;
-}
-.slider-input::-webkit-slider-thumb {
-  appearance: none; -webkit-appearance: none;
-  width: 50px; height: 50px;
-  background: white; border-radius: 50%;
-  border: 3px solid #00e676;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black' width='24px' height='24px'%3E%3Cpath d='M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: center;
-}
-
-/* MODALES */
-.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(6,6,8,0.82); z-index: 20000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
-.modal-card { background: rgba(22,20,26,0.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); width: 85%; max-width: 340px; border-radius: 26px; padding: 26px; border: 1px solid rgba(255,255,255,0.1); text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.6); }
-.modal-title { font-size: 19px; font-weight: 800; margin-bottom: 15px; color: var(--lav); font-family: var(--font-display); letter-spacing:-0.01em; }
-.modal-card p{ font-family: var(--font-body); color: var(--text-dim); }
-.modal-input { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: var(--text); margin-bottom: 10px; box-sizing: border-box; outline: none; font-family: var(--font-body); font-size:15px; }
-.modal-input:focus{ border-color: var(--lav); }
-.modal-btn { width: 100%; padding: 15px; border-radius: 14px; border: none; font-weight: 800; cursor: pointer; text-transform: uppercase; margin-top: 10px; font-family: var(--font-display); letter-spacing:0.02em; }
-.btn-primario { background: linear-gradient(135deg, var(--lav) 0%, #9c81c9 100%); color: #14121a; box-shadow: 0 8px 22px rgba(179,157,219,0.28); }
-.reloj-tag { color: var(--gold); font-weight: 700; margin-right: 15px; font-size: 13px; font-family: monospace; }
-.distancia-tag { color: var(--lav); font-weight: 700; float: right; font-size: 13px; font-family: var(--font-body); }
-.btn-rechazar { background:transparent; border:none; color: var(--red); padding:6px; width:100%; margin-top:5px; cursor: pointer; font-size: 11px; text-decoration: underline; font-family: var(--font-body); }
-.btn-cancelar { background: var(--red); color: white; border: none; padding: 16px; border-radius: 14px; font-weight: 800; width: 100%; margin-top: 10px; font-size: 15px; font-family: var(--font-display); text-transform: uppercase; letter-spacing:0.02em; }
-.contenedor-pulso { display: flex; justify-content: center; align-items: center; width: 50px; height: 50px; }
-.pulso-gps { width: 22px; height: 22px; background: rgba(179, 157, 219, 0.7); border-radius: 50%; position: absolute; z-index: 1; animation: expandir-pulso 2s infinite; }
-@keyframes expandir-pulso { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(3.5); opacity: 0; } }
-.img-taxi-marker { width: 50px; height: 50px; position: relative; z-index: 5; }
-.leaflet-routing-container { display: none !important; }
-.modo-enfocado #btn-menu { display: none; }
-
-.sidebar-item{ font-family: var(--font-body); }
-.sidebar-item div[style*="font-size: 11px"]{ font-family: var(--font-body); }
-
-#notificacion {
-  position: fixed; top: -100px; left: 5%; width: 90%;
-  padding: 15px 18px; border-radius: 14px; z-index: 30000;
-  font-weight: 600; font-family: var(--font-body); font-size: 14px;
-  transition: top 0.45s cubic-bezier(.2,.9,.3,1);
-  display: flex; align-items: center; justify-content: center; gap:8px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.4);
-}
-.notif-error { background: #2a1416; color: var(--red); border: 1px solid rgba(255,92,92,0.35); }
-.notif-ok { background: #1c1826; color: var(--lav); border: 1px solid var(--border); }
-
-/* PROMPT DE INSTALACIÓN */
-#modal-instalar {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(6,6,8,0.78); backdrop-filter: blur(6px);
-  z-index: 50000; display: none; justify-content: center; align-items: center;
-}
-.instalar-caja { background: rgba(22,20,26,0.85); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.1); border-radius: 22px; padding: 30px 26px; width: 85%; max-width: 320px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.6); }
-.instalar-icono{ font-size: 46px; margin-bottom: 6px; }
-.instalar-caja h3{ font-family: var(--font-display); font-weight:800; font-size:19px; margin: 6px 0 4px; color: var(--text); letter-spacing:-0.01em; }
-.instalar-caja p{ font-family: var(--font-body); color: var(--text-dim); font-size:13px; margin: 0 0 18px; line-height:1.4; }
-.btn-instalar-ahora{ background: linear-gradient(135deg, var(--lav) 0%, #9c81c9 100%); color:#14121a; border:none; padding:15px; border-radius:14px; width:100%; font-family:var(--font-display); font-weight:800; font-size:14px; text-transform:uppercase; letter-spacing:0.02em; box-shadow: 0 8px 22px rgba(179,157,219,0.28); }
-.btn-instalar-luego{ background:transparent; border:none; color:var(--text-faint); padding:12px; width:100%; margin-top:8px; font-family:var(--font-body); font-size:13px; font-weight:600; }
-
-/* MI FOTO */
-.sidebar-avatar{ position:relative; overflow:hidden; }
+/* MENÚ LATERAL */
+#velo-menu{ position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,0.5); display:none; }
+#menu{ position:fixed; top:0; bottom:0; left:0; width:300px; z-index:2001; background:var(--cristal); border-radius:0 20px 20px 0; padding:calc(28px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));
+  transform:translateX(-105%); transition:transform .26s ease; display:flex; flex-direction:column; }
+#menu.abierto{ transform:translateX(0); }
+.sidebar-avatar{ width:64px; height:64px; border-radius:50%; background:var(--boton); color:var(--boton-texto); font-size:28px; font-weight:700; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; }
 .sidebar-avatar img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-.foto-editor{ width:260px; height:260px; border-radius:50%; overflow:hidden; margin:10px auto; border:3px solid var(--lav); touch-action:none; background:#2c2a32; }
+.item{ padding:18px 0; border-top:1px solid var(--borde); cursor:pointer; }
+.item b{ display:block; font-size:17px; font-weight:500; }
+.item small{ color:var(--tenue); font-size:12px; }
+.item.off b{ color:var(--tenue); }
+
+/* VENTANAS */
+#modal-global{ position:fixed; inset:0; z-index:7000; background:rgba(0,0,0,0.5); display:none; align-items:center; justify-content:center; padding:20px; }
+#modal-content{ background:var(--cristal); border-radius:16px; padding:24px; width:100%; max-width:380px; max-height:90vh; overflow-y:auto; text-align:center; }
+.modal-title{ font-size:22px; font-weight:700; margin-bottom:6px; }
+#modal-content p{ color:var(--tenue); font-size:14px; margin:4px 0 10px; }
+.modal-input{ width:100%; height:52px; border-radius:8px; border:1px solid var(--deshab); background:transparent; color:var(--texto); padding:0 14px; font-size:16px; outline:none; margin-top:10px; }
+.modal-input:focus{ border-color:var(--texto); }
+.modal-btn{ width:100%; height:52px; border-radius:8px; border:none; background:var(--gris); color:var(--texto); font-size:16px; font-weight:600; margin-top:10px; }
+.modal-btn.btn-primario{ background:var(--boton); color:var(--boton-texto); }
+.modal-btn:disabled{ background:var(--deshab); color:var(--tenue); }
+.estrellas{ font-size:40px; user-select:none; margin:8px 0; }
+.estrellas span{ color:var(--deshab); padding:0 4px; cursor:pointer; }
+.estrellas span.on{ color:var(--oro); }
+.chips{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+.chip{ background:var(--gris); color:var(--texto); border:none; border-radius:20px; padding:12px 8px; font-size:14px; font-weight:500; }
+.chip.sel{ background:var(--boton); color:var(--boton-texto); }
+.foto-editor{ width:260px; height:260px; border-radius:50%; overflow:hidden; margin:10px auto; border:3px solid var(--azul); touch-action:none; background:var(--gris); }
 .foto-editor canvas{ width:260px; height:260px; display:block; }
-.btn-tel{ border:none; padding:13px; border-radius:12px; font-weight:800; width:50%; color:white; font-family:var(--font-display); }
+
+/* AVISO */
+#notificacion{ position:fixed; left:16px; right:16px; top:-120px; z-index:9000; border-radius:10px; padding:14px; font-size:14px; font-weight:600;
+  transition:top .35s ease; background:var(--boton); color:var(--boton-texto); text-align:center; }
+#notificacion.notif-error{ background:var(--rojo); color:#fff; }
+
+/* SPLASH */
+#splash{ position:fixed; inset:0; z-index:10000; background:#000; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .5s; }
+#splash h2{ font-size:38px; font-weight:700; margin:0; }
+#splash p{ color:#A0A0A8; font-size:17px; margin:4px 0 0; }
+#splash small{ position:absolute; bottom:calc(24px + env(safe-area-inset-bottom)); color:#6B6B6B; font-size:12px; }
+
+/* MARCADORES */
+.pin-taxi{ position:relative; width:46px; height:46px; display:flex; align-items:center; justify-content:center; }
+.pin-taxi i{ position:absolute; width:18px; height:18px; border-radius:50%; background:rgba(39,110,241,0.55); animation:onda 2s infinite; }
+.pin-taxi img{ width:44px; height:44px; position:relative; }
+.pin-cli{ width:22px; height:22px; border-radius:50%; background:var(--boton); border:3px solid var(--boton-texto); box-shadow:0 2px 6px rgba(0,0,0,0.35); }
 </style>
 </head>
-<body onload="iniciarAppCentral()" id="app-body">
+<body onload="iniciarAppCentral()">
 
-<div id="modal-global" class="modal-overlay">
-  <div class="modal-card" id="modal-content"></div>
-</div>
+<div id="splash"><h2>Chofer</h2><p>Listo para trabajar</p><small>Desarrollado por WARCLIB System Lab</small></div>
+<div id="notificacion"></div>
+<div id="modal-global"><div id="modal-content"></div></div>
 
-<div id="modal-instalar">
-  <div class="instalar-caja">
-    <div class="instalar-icono">🚖</div>
-    <h3>Instala Otimac Chofer</h3>
-    <p>Agrégala a tu pantalla de inicio para recibir avisos de viajes disponibles aunque no tengas la app abierta.</p>
-    <button class="btn-instalar-ahora" onclick="instalarPWA()">INSTALAR AHORA</button>
-    <button class="btn-instalar-luego" onclick="cerrarModalInstalar()">Ahora no</button>
-  </div>
-</div>
-
-<div id="splash-screen">
-  <div class="splash-mark">🚖</div>
-  <div class="splash-word">OTIMAC CHOFER</div>
-  <div class="texto-carga">Iniciando sistema</div>
-</div>
-
-<button id="btn-menu" onclick="toggleSidebar()">☰</button>
-<div id="overlay" onclick="toggleSidebar()"></div>
-
-<div id="sidebar">
-  <div class="sidebar-header">
-    <span class="sidebar-title">🚖 OTIMAC CHOFER</span>
-    <button class="sidebar-close" onclick="toggleSidebar()">✕</button>
-  </div>
-
-  <div class="sidebar-section-label">Estado del servicio</div>
-  <div class="sidebar-panel" id="panelEstado">
-    <div class="sidebar-row">
-      <div class="sidebar-estado-txt">
-        <span class="sidebar-dot" id="dotEstado"></span>
-        <span id="txtModo" class="sidebar-estado-nombre">DESCONECTADO</span>
-      </div>
-      <label class="sw-toggle">
-        <input type="checkbox" id="checkTrabajo" onchange="toggleTrabajo()">
-        <span class="sw-slider" id="sliderRef"></span>
-      </label>
-    </div>
-    <div class="sidebar-gps-sub" id="status-gps">🔴 GPS desactivado</div>
-  </div>
-
-  <div class="sidebar-section-label">Mi cuenta</div>
-  <div class="sidebar-panel sidebar-perfil-item" onclick="cambiarDatosChofer()">
-    <div class="sidebar-avatar" id="avatarIniciales">--</div>
-    <div>
-      <div class="sidebar-perfil-nombre" id="displayNombre">...</div>
-      <div class="sidebar-perfil-eco">Unidad Nº <span id="displayEco">...</span></div>
-      <div class="sidebar-edit-hint">Editar datos ›</div>
-    </div>
-  </div>
-  <div class="sidebar-panel" style="cursor:pointer;" onclick="abrirMiFoto()">
-    <div class="sidebar-perfil-nombre">📷 Mi foto</div>
-    <div class="sidebar-perfil-eco" id="estado-mi-foto">La que ven los pasajeros</div>
-  </div>
+<!-- MENÚ -->
+<div id="velo-menu" onclick="toggleSidebar()"></div>
+<div id="menu">
+  <div class="sidebar-avatar" id="avatarIniciales">?</div>
+  <div id="displayNombre" style="font-size:22px; font-weight:700; margin-top:14px;">Chofer</div>
+  <div class="sub">Unidad <span id="displayEco">-</span></div>
+  <div class="pildora" style="box-shadow:none; background:var(--gris); height:30px; font-size:13px; align-self:flex-start; margin:14px 0 22px;"><span class="punto" id="menu-punto"></span><span id="menu-estado">Fuera de línea</span></div>
+  <div class="item" onclick="abrirMiFoto()"><b>Mi foto</b><small id="estado-mi-foto">La que ven los pasajeros</small></div>
+  <div class="item" id="item-cambiar" onclick="cambiarDatosChofer()"><b>Cambiar de chofer</b><small id="txt-cambiar">Nombre y número económico</small></div>
+  <div class="item" onclick="cambiarTema()"><b>Tema</b><small id="txt-tema">Automático (día y noche)</small></div>
+  <div style="border-top:1px solid var(--borde);"></div>
+  <div style="margin-top:auto;"><div class="sub" style="font-size:11px;">Desarrollado por</div><div style="font-weight:700; font-size:14px;">WARCLIB System Lab</div></div>
 </div>
 
 <div id="map"></div>
 
-<div id="interfaz">
-  <div class="panel-pedidos">
-    <h3 id="titulo-panel" style="margin: 5px 0; font-size: 15px;">Viajes disponibles</h3>
-    <div id="lista-pedidos" style="color: var(--text-dim); font-size: 13px; font-family: var(--font-body);">Activa el modo trabajo.</div>
+<div id="arriba">
+  <button class="circulo" onclick="toggleSidebar()">☰</button>
+  <div class="pildora"><span class="punto" id="dotEstado"></span><span id="txtModo">Fuera de línea</span></div>
+  <div class="pildora" id="pild-hoy">Hoy: 0</div>
+</div>
+<button class="circulo" id="recentrar" onclick="recentrar()">◎</button>
+<button id="go" onclick="conectar()">GO</button>
+
+<div id="hoja">
+  <div class="agarre"><i></i></div>
+  <div id="interfaz">
+    <div id="panel-offline">
+      <p class="titulo">Estás fuera de línea</p>
+      <p class="sub">Toca GO para empezar a recibir viajes.</p>
+    </div>
+    <div id="panel-online" style="display:none;">
+      <div class="fila" style="margin-bottom:4px;">
+        <p class="titulo" style="flex:1;" id="titulo-panel">Buscando viajes</p>
+        <button class="link" style="margin:0; padding:8px 0; color:var(--rojo); font-weight:600;" onclick="desconectar()">Desconectarse</button>
+      </div>
+      <div id="lista-pedidos"></div>
+    </div>
   </div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/Raruto/leaflet-rotate@master/dist/leaflet-rotate-js.js"></script>
@@ -341,422 +182,379 @@ var firebaseConfig = { apiKey: "AIzaSyATlT5_woN8KO8-_E4_Nl7bEMlJGFI4uUQ", authDo
 firebase.initializeApp(firebaseConfig);
 var database = firebase.database();
 
+var TIEMPO_PEDIDO = 300000;
 var audioNotificacion = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
-var markerChofer, markerCliente, controlRuta, idViajeActivo, watchID, wakeLock = null;
-var viajesRechazados = [], avisoLlegadaEnviado = false, pedidosVistos = new Set(), serverTimeOffset = 0, temporizadorVista, circuloReferenciaCliente, tocandoSlider = false;
+var markerChofer, markerCliente, lineaRuta, idViajeActivo, watchID, wakeLock = null, trabajando = false;
+var viajesRechazados = [], pedidosVistos = new Set(), serverTimeOffset = 0, avisoLlegadaEnviado = false;
+var seleccionado = null, infoRuta = {}, aceptando = null, sigueMapa = true, ultimoEnvioPos = 0;
 
-database.ref(".info/serverTimeOffset").on("value", snap => { serverTimeOffset = snap.val() || 0; });
+database.ref(".info/serverTimeOffset").on("value", s => { serverTimeOffset = s.val() || 0; });
 
-var iconoTaxi = L.divIcon({ html: `<div class="contenedor-pulso"><div class="pulso-gps"></div><img src="taxi-chofer.png" class="img-taxi-marker"></div>`, className: '', iconSize: [50, 50], iconAnchor: [25, 25] });
-var iconoPasajero = L.icon({ iconUrl: 'pasajero.png', iconSize: [45, 45], iconAnchor: [22, 45] });
+var iconoTaxi = L.divIcon({ html: '<div class="pin-taxi"><i></i><img src="taxi-chofer.png" alt=""></div>', className: '', iconSize: [46, 46], iconAnchor: [23, 23] });
+var iconoPasajero = L.divIcon({ html: '<div class="pin-cli"></div>', className: '', iconSize: [22, 22], iconAnchor: [11, 11] });
 
-function abrirModal(html) { document.getElementById('modal-content').innerHTML = html; document.getElementById('modal-global').style.display = 'flex'; }
-function cerrarModal() { document.getElementById('modal-global').style.display = 'none'; }
+/* ===== UTILIDADES ===== */
+function $(id) { return document.getElementById(id); }
+function abrirModal(html) { $('modal-content').innerHTML = html; $('modal-global').style.display = 'flex'; }
+function cerrarModal() { $('modal-global').style.display = 'none'; }
+function mostrarAviso(msg, t) {
+  var el = $('notificacion'); el.innerText = msg; el.className = t === 'error' ? 'notif-error' : '';
+  el.style.top = 'calc(16px + env(safe-area-inset-top))'; clearTimeout(el._t); el._t = setTimeout(() => el.style.top = '-120px', 3500);
+}
+function escaparHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function avisarConVoz(m) { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance((localStorage.getItem("choferNombre") || "Chofer") + ", " + m); u.lang = 'es-MX'; speechSynthesis.speak(u); } catch (e) {} }
+function vibrar(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
 
-function mostrarAviso(msg, t='ok') {
-  var el = document.getElementById('notificacion');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'notificacion';
-    document.body.appendChild(el);
-  }
-  el.innerText = msg;
-  el.className = t === 'ok' ? 'notif-ok' : 'notif-error';
-  el.style.top = '20px';
-  setTimeout(() => el.style.top = '-100px', 3000);
+/* ===== TEMA ===== */
+var modoTema = parseInt(localStorage.getItem('tema') || '0');
+function aplicarTema() {
+  var h = new Date().getHours();
+  var oscuro = modoTema === 2 || (modoTema === 0 && (h < 7 || h >= 18));
+  document.documentElement.classList.toggle('oscuro', oscuro);
+  $('txt-tema').innerText = ['Automático (día y noche)', 'Claro', 'Oscuro'][modoTema];
+  document.querySelector('meta[name=theme-color]').setAttribute('content', oscuro ? '#000000' : '#FFFFFF');
+}
+function cambiarTema() { modoTema = (modoTema + 1) % 3; localStorage.setItem('tema', modoTema); aplicarTema(); }
+setInterval(aplicarTema, 60000);
+
+/* ===== VIAJES DE HOY ===== */
+function claveHoy() { var d = new Date(); return 'viajesHoy_' + d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function pintarHoy() { $('pild-hoy').innerText = 'Hoy: ' + (parseInt(localStorage.getItem(claveHoy()) || '0')); }
+function sumarHoy() { localStorage.setItem(claveHoy(), parseInt(localStorage.getItem(claveHoy()) || '0') + 1); pintarHoy(); }
+
+/* ===== MAPA ===== */
+var map = L.map('map', { zoomControl: false, rotate: true, touchRotate: true }).setView([17.0, -98.7], 15);
+L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'] }).addTo(map);
+map.on('dragstart', () => { sigueMapa = false; });
+function recentrar() { sigueMapa = true; if (map.setBearing) map.setBearing(0); if (markerChofer) map.setView(markerChofer.getLatLng(), 17); }
+function ajustarControles() {
+  var h = $('hoja').offsetHeight;
+  $('recentrar').style.bottom = (h + 14) + 'px';
+  $('go').style.bottom = (h + 18) + 'px';
+}
+new ResizeObserver(ajustarControles).observe($('hoja'));
+
+/* ===== MENÚ ===== */
+function toggleSidebar() {
+  var m = $('menu'); var abierto = !m.classList.contains('abierto');
+  m.classList.toggle('abierto', abierto); $('velo-menu').style.display = abierto ? 'block' : 'none';
 }
 
-var temporizadorRutaOSRM = null;
-
-function dibujarRutaAlCliente(latC, lonC) {
-  if (temporizadorRutaOSRM) clearTimeout(temporizadorRutaOSRM);
-  temporizadorRutaOSRM = setTimeout(() => {
-    navigator.geolocation.getCurrentPosition((pos) => {
-      const latT = pos.coords.latitude;
-      const lonT = pos.coords.longitude;
-      if (controlRuta) { map.removeLayer(controlRuta); }
-      fetch(`https://router.project-osrm.org/route/v1/driving/${lonT},${latT};${lonC},${latC}?overview=full&geometries=geojson`)
-        .then(res => res.json())
-        .then(data => {
-          if (data.routes && data.routes.length > 0) {
-            const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-            controlRuta = L.polyline(coords, {
-              color: '#b39ddb',
-              weight: 6,
-              opacity: 0.8,
-              lineJoin: 'round'
-            }).addTo(map);
-            const grupo = new L.featureGroup([
-              L.marker([latT, lonT]),
-              L.marker([latC, lonC])
-            ]);
-            map.fitBounds(grupo.getBounds(), { padding: [50, 50] });
-          }
-        });
-    }, (err) => { console.error("Error al obtener GPS para ruta", err); }, { enableHighAccuracy: true });
-  }, 400);
-}
-
-function cancelarRutaPendiente() {
-  if (temporizadorRutaOSRM) { clearTimeout(temporizadorRutaOSRM); temporizadorRutaOSRM = null; }
-}
-
-function avisarConVoz(mensaje) {
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-    var msg = new SpeechSynthesisUtterance((localStorage.getItem("choferNombre") || "Chofer") + ", " + mensaje);
-    msg.lang = 'es-MX'; window.speechSynthesis.speak(msg);
-  }
-}
-
-function toggleSidebar() { var side = document.getElementById('sidebar'); var over = document.getElementById('overlay'); side.classList.toggle('active'); over.style.display = side.classList.contains('active') ? 'block' : 'none'; }
-
-/* ===== INSTALACIÓN AUTOMÁTICA DE LA PWA ===== */
-var eventoInstalacionDiferido = null;
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  eventoInstalacionDiferido = e;
-  var yaEstaInstalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  var yaLoRechazo = localStorage.getItem('otimac_chofer_instalar_rechazado');
-  if (!yaEstaInstalada && !yaLoRechazo) {
-    setTimeout(() => { document.getElementById('modal-instalar').style.display = 'flex'; }, 2200);
-  }
-});
-function instalarPWA() {
-  document.getElementById('modal-instalar').style.display = 'none';
-  if (eventoInstalacionDiferido) {
-    eventoInstalacionDiferido.prompt();
-    eventoInstalacionDiferido.userChoice.then((resultado) => {
-      if (resultado.outcome !== 'accepted') { localStorage.setItem('otimac_chofer_instalar_rechazado', '1'); }
-      eventoInstalacionDiferido = null;
-    });
-  }
-}
-function cerrarModalInstalar() {
-  document.getElementById('modal-instalar').style.display = 'none';
-  localStorage.setItem('otimac_chofer_instalar_rechazado', '1');
-}
-window.addEventListener('appinstalled', () => { localStorage.removeItem('otimac_chofer_instalar_rechazado'); });
-
-function activarPantallaCompleta() {
-  var doc = window.document;
-  var docEl = doc.documentElement;
-  var requestFullScreen = docEl.requestFullscreen || docEl.mozRequestFullScreen || docEl.webkitRequestFullScreen || docEl.msRequestFullscreen;
-  if (!doc.fullscreenElement && !doc.mozFullScreenElement && !doc.webkitFullscreenElement && !doc.msFullscreenElement) {
-    requestFullScreen.call(docEl);
-  }
-}
-
+/* ===== ARRANQUE ===== */
 function iniciarAppCentral() {
-  verificarEstadoChofer();
-  window.addEventListener('online', () => mostrarAviso("Conexión restablecida", "ok"));
+  aplicarTema(); pintarHoy();
+  setTimeout(() => { $('splash').style.opacity = '0'; setTimeout(() => { $('splash').style.display = 'none'; map.invalidateSize(); }, 500); }, 1600);
+  window.addEventListener('online', () => mostrarAviso("Conexión restablecida"));
   window.addEventListener('offline', () => mostrarAviso("Sin conexión a internet", "error"));
-
-  setTimeout(() => {
-    const splash = document.getElementById('splash-screen');
-    if (splash) {
-      splash.style.opacity = '0';
-      setTimeout(() => {
-        splash.style.visibility = 'hidden';
-        if (map) map.invalidateSize();
-      }, 600);
-    }
-  }, 2000);
-
-  var vA = localStorage.getItem("idViajeChoferActivo");
-  if(vA) reconectarViajeChofer(vA);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { aplicarTema(); if (trabajando) mantenerPantallaEncendida(); } });
+  navigator.geolocation.getCurrentPosition(p => { ponerMiPos(p.coords.latitude, p.coords.longitude, null); map.setView(markerChofer.getLatLng(), 17); }, () => {}, { enableHighAccuracy: true });
+  verificarEstadoChofer();
+  ajustarControles();
 }
-
-document.addEventListener('touchstart', function() {
-  if (map) map.invalidateSize();
-}, { once: true });
-
-var map = L.map('map', { zoomControl: false, rotate: true, touchRotate: true }).setView([23.63, -102.55], 5);
-L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-  maxZoom: 20,
-  subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-  attribution: '© Google Maps'
-}).addTo(map);
 
 function verificarEstadoChofer() {
   var n = localStorage.getItem("choferNombre"), e = localStorage.getItem("choferEco");
-  if(!n) { abrirModal(`<div class="modal-title">REGISTRO OTIMAC</div><input type="text" id="regN" class="modal-input" placeholder="Tu nombre"><input type="number" id="regE" class="modal-input" placeholder="Número económico"><button class="modal-btn btn-primario" onclick="saveReg()">Entrar</button>`); }
-  else { document.getElementById('displayNombre').innerText = n; document.getElementById('displayEco').innerText = e; (function(av){ var tn = av.firstChild && av.firstChild.nodeType === 3 ? av.firstChild : av.insertBefore(document.createTextNode(''), av.firstChild); tn.nodeValue = n.trim().charAt(0).toUpperCase(); })(document.getElementById('avatarIniciales')); if(localStorage.getItem("modoTrabajoActivo") === "true") { document.getElementById('checkTrabajo').checked = true; toggleTrabajo(); if(localStorage.getItem("idViajeChoferActivo")) reconectarViajeChofer(localStorage.getItem("idViajeChoferActivo")); } }
+  if (!n) { formularioChofer('Bienvenido', 'Escribe tu nombre y tu número económico.', '', '', 'saveReg()'); return; }
+  $('displayNombre').innerText = n; $('displayEco').innerText = e;
+  var av = $('avatarIniciales'); var tn = av.firstChild && av.firstChild.nodeType === 3 ? av.firstChild : av.insertBefore(document.createTextNode(''), av.firstChild);
+  tn.nodeValue = n.trim().charAt(0).toUpperCase();
+  if (localStorage.getItem("modoTrabajoActivo") === "true") activarTrabajo(false);
+  var vA = localStorage.getItem("idViajeChoferActivo");
+  if (vA) reconectarViajeChofer(vA);
+}
+function formularioChofer(titulo, texto, n, e, accion) {
+  abrirModal(`<div class="modal-title">${titulo}</div><p>${texto}</p>
+    <input type="text" id="regN" class="modal-input" placeholder="Tu nombre" value="${escaparHtml(n)}">
+    <input type="number" id="regE" class="modal-input" placeholder="Número económico" inputmode="numeric" value="${escaparHtml(e)}">
+    <button class="modal-btn btn-primario" onclick="${accion}">Guardar</button>${n ? '<button class="modal-btn" onclick="cerrarModal()">Cancelar</button>' : ''}`);
+}
+function saveReg() { var n = $('regN').value.trim(), e = $('regE').value.trim(); if (n && e) { localStorage.setItem("choferNombre", n); localStorage.setItem("choferEco", e); location.reload(); } }
+function cambiarDatosChofer() {
+  if (trabajando || idViajeActivo) { mostrarAviso("Desconéctate para cambiar de chofer", "error"); return; }
+  toggleSidebar(); formularioChofer('Cambiar de chofer', 'Nombre y número económico de quien maneja.', localStorage.getItem("choferNombre") || '', localStorage.getItem("choferEco") || '', 'saveReg()');
 }
 
-function saveReg() { let n = document.getElementById('regN').value, e = document.getElementById('regE').value; if(n && e) { localStorage.setItem("choferNombre", n); localStorage.setItem("choferEco", e); location.reload(); } }
-function cambiarDatosChofer() { if(idViajeActivo) return; abrirModal(`<div class="modal-title">PERFIL</div><input type="text" id="edN" class="modal-input" value="${localStorage.getItem("choferNombre")}"><input type="number" id="edE" class="modal-input" value="${localStorage.getItem("choferEco")}"><button class="modal-btn btn-primario" onclick="saveEd()">Guardar</button>`); }
-function saveEd() { let n = document.getElementById('edN').value, e = document.getElementById('edE').value; if(n && e) { localStorage.setItem("choferNombre", n); localStorage.setItem("choferEco", e); location.reload(); } }
+async function mantenerPantallaEncendida() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
 
-async function mantenerPantallaEncendida() { if ('wakeLock' in navigator) { try { wakeLock = await navigator.wakeLock.request('screen'); } catch (err) {} } }
-
-function toggleTrabajo() {
-  var activo = document.getElementById('checkTrabajo').checked, eco = localStorage.getItem("choferEco");
-  var dot = document.getElementById('dotEstado'), txt = document.getElementById('txtModo');
-  if(activo) { database.ref('autorizados/' + eco).once('value', snap => { if (snap.exists()) { localStorage.setItem("modoTrabajoActivo", true); txt.innerText = "TRABAJANDO"; txt.classList.add('conectado'); dot.classList.add('on'); mantenerPantallaEncendida(); iniciarGPS(); escucharPedidos(); if(document.getElementById('sidebar').classList.contains('active')) toggleSidebar(); } else { document.getElementById('checkTrabajo').checked = false; } }); }
-  else { localStorage.setItem("modoTrabajoActivo", false); if (watchID) { navigator.geolocation.clearWatch(watchID); watchID = null; } location.reload(); }
+/* ===== EN LÍNEA / FUERA DE LÍNEA ===== */
+function pintarEstado() {
+  ['dotEstado', 'menu-punto'].forEach(id => $(id).classList.toggle('on', trabajando));
+  $('txtModo').innerText = trabajando ? 'En línea' : 'Fuera de línea';
+  $('menu-estado').innerText = trabajando ? 'En línea' : 'Fuera de línea';
+  $('item-cambiar').classList.toggle('off', trabajando);
+  $('txt-cambiar').innerText = trabajando ? 'Desconéctate para cambiarlo' : 'Nombre y número económico';
+  $('go').style.display = trabajando || idViajeActivo ? 'none' : 'block';
+  if (!idViajeActivo) { $('panel-offline').style.display = trabajando ? 'none' : 'block'; $('panel-online').style.display = trabajando ? 'block' : 'none'; }
+  ajustarControles();
 }
+function conectar() {
+  var eco = localStorage.getItem("choferEco"); if (!eco) { verificarEstadoChofer(); return; }
+  prepararPush(eco); // el permiso de avisos se pide en este mismo toque
+  activarTrabajo(true);
+}
+function activarTrabajo(conAviso) {
+  var eco = localStorage.getItem("choferEco");
+  database.ref('autorizados/' + eco).once('value', snap => {
+    if (!snap.exists()) { mostrarAviso("La unidad " + eco + " no está autorizada", "error"); localStorage.setItem("modoTrabajoActivo", false); return; }
+    trabajando = true; localStorage.setItem("modoTrabajoActivo", true);
+    mantenerPantallaEncendida(); iniciarGPS(); escucharPedidos(); pintarEstado();
+    if (conAviso) { vibrar(60); mostrarAviso("Estás en línea"); }
+  });
+}
+function desconectar() {
+  trabajando = false; localStorage.setItem("modoTrabajoActivo", false);
+  if (watchID) { navigator.geolocation.clearWatch(watchID); watchID = null; }
+  database.ref('viajes').off(); quitarPush(); limpiarRuta(); seleccionado = null; pintarEstado();
+  mostrarAviso("Estás fuera de línea");
+}
+// compatibilidad con el código de avisos push
+function toggleTrabajo() { if (trabajando) desconectar(); else conectar(); }
 
+/* ===== GPS ===== */
+function ponerMiPos(lat, lon, rumbo) {
+  var p = L.latLng(lat, lon);
+  if (markerChofer) markerChofer.setLatLng(p); else markerChofer = L.marker(p, { icon: iconoTaxi }).addTo(map);
+  if (sigueMapa && trabajando && !seleccionado) { map.panTo(p); if (rumbo !== null && rumbo !== undefined && !isNaN(rumbo) && map.setBearing) map.setBearing(rumbo); }
+}
 function iniciarGPS() {
-  if (watchID) { navigator.geolocation.clearWatch(watchID); }
+  if (watchID) navigator.geolocation.clearWatch(watchID);
   watchID = navigator.geolocation.watchPosition(pos => {
-    var miPos = L.latLng(pos.coords.latitude, pos.coords.longitude);
-    document.getElementById('status-gps').innerText = "🟢 GPS activo"; document.getElementById('status-gps').classList.add('on');
-    if(markerChofer) markerChofer.setLatLng(miPos); else { markerChofer = L.marker(miPos, {icon: iconoTaxi}).addTo(map); map.setView(miPos, 17); }
-    if(!temporizadorVista) { map.panTo(miPos); if (pos.coords.heading !== null) map.setBearing(pos.coords.heading); }
-    if (idViajeActivo) { database.ref('viajes/' + idViajeActivo + '/chofer').update({ lat: pos.coords.latitude, lon: pos.coords.longitude }); if (markerCliente && miPos.distanceTo(markerCliente.getLatLng()) < 150 && !avisoLlegadaEnviado) { avisoLlegadaEnviado = true; avisarConVoz("llegando."); database.ref('viajes/' + idViajeActivo).update({ estado: 'chofer_llego' }); } }
-  }, null, {enableHighAccuracy: true});
-}
-
-function escucharPedidos() {
-  database.ref('viajes').on('value', snap => {
-    var p = snap.val(); window.ultimoSnapshotPedidos = p;
-    pedidosVistos.forEach(id => { if (!p || !p[id] || p[id].estado !== 'esperando') pedidosVistos.delete(id); });
-    if (!p) {
-      viajesRechazados = [];
-      if (controlRuta) {
-        map.removeControl(controlRuta);
-        controlRuta = null;
+    var c = pos.coords; ponerMiPos(c.latitude, c.longitude, c.heading);
+    if (idViajeActivo) {
+      var ahora = Date.now();
+      if (ahora - ultimoEnvioPos > 3000) {
+        ultimoEnvioPos = ahora;
+        var datos = { lat: c.latitude, lon: c.longitude, ts: firebase.database.ServerValue.TIMESTAMP };
+        if (c.heading !== null && !isNaN(c.heading)) datos.rumbo = c.heading;
+        database.ref('viajes/' + idViajeActivo + '/chofer').update(datos);
       }
-      if (markerChofer) map.flyTo(markerChofer.getLatLng(), 17, { animate: true, duration: 0.6 });
-    } else {
-      let hayEsperando = false;
-      for (var id in p) { if (p[id].estado === 'esperando') { hayEsperando = true; break; } }
-      if (!hayEsperando) {
-        viajesRechazados = [];
-        if (controlRuta) {
-          map.removeControl(controlRuta);
-          controlRuta = null;
-        }
-        if (markerChofer) map.flyTo(markerChofer.getLatLng(), 17, { animate: true, duration: 0.6 });
+      if (markerCliente) {
+        var d = markerChofer.getLatLng().distanceTo(markerCliente.getLatLng());
+        pintarDistancia(d);
+        if (d < 120 && !avisoLlegadaEnviado) { avisoLlegadaEnviado = true; avisarConVoz("llegaste con el pasajero."); database.ref('viajes/' + idViajeActivo).update({ estado: 'chofer_llego' }); pintarLlegue(); }
       }
     }
-    if (p && document.getElementById('checkTrabajo').checked && !idViajeActivo) {
+  }, null, { enableHighAccuracy: true });
+}
+
+/* ===== PEDIDOS ===== */
+function escucharPedidos() {
+  database.ref('viajes').off();
+  database.ref('viajes').on('value', snap => {
+    var p = snap.val() || {}; window.ultimoSnapshotPedidos = p;
+    pedidosVistos.forEach(id => { if (!p[id] || p[id].estado !== 'esperando') pedidosVistos.delete(id); });
+    if (seleccionado && (!p[seleccionado] || p[seleccionado].estado !== 'esperando')) { seleccionado = null; limpiarRuta(); }
+    if (trabajando && !idViajeActivo) {
       var ahora = Date.now() + serverTimeOffset;
-      for (var id in p) { if (p[id].estado === 'esperando' && (ahora - p[id].timestamp) < 300000) { if (!pedidosVistos.has(id) && !viajesRechazados.includes(id)) { pedidosVistos.add(id); audioNotificacion.play().catch(e=>{}); avisarConVoz("viaje disponible."); } } }
+      for (var id in p) {
+        if (p[id].estado === 'esperando' && (ahora - p[id].timestamp) < TIEMPO_PEDIDO && !pedidosVistos.has(id) && !viajesRechazados.includes(id)) {
+          pedidosVistos.add(id); audioNotificacion.play().catch(() => {}); vibrar([300, 150, 300]); avisarConVoz("viaje disponible.");
+        }
+      }
     }
     renderizarListaPedidos(p);
   });
-
-  setInterval(() => {
-    if (!idViajeActivo && window.ultimoSnapshotPedidos && !window.tocandoSlider) {
-      renderizarListaPedidos(window.ultimoSnapshotPedidos);
-    }
-  }, 1000);
 }
-
-function verDondeEstaElCliente(lat, lon) {
-  clearTimeout(temporizadorVista);
-  temporizadorVista = setTimeout(() => {
-    if (window.navigator.vibrate) window.navigator.vibrate(50);
-    if (circuloReferenciaCliente) map.removeLayer(circuloReferenciaCliente);
-    circuloReferenciaCliente = L.circle([lat, lon], { color: '#b39ddb', fillColor: '#b39ddb', fillOpacity: 0.4, radius: 20 }).addTo(map);
-    map.flyTo([lat, lon], 17, { animate: true, duration: 0.8 });
-  }, 500);
-}
-
-function soltarVistaCliente() {
-  cancelarRutaPendiente();
-  clearTimeout(temporizadorVista);
-  temporizadorVista = null;
-  if (circuloReferenciaCliente) {
-    map.removeLayer(circuloReferenciaCliente);
-    circuloReferenciaCliente = null;
-  }
-  if (controlRuta) {
-    map.removeControl(controlRuta);
-    controlRuta = null;
-  }
-  if (markerChofer) map.flyTo(markerChofer.getLatLng(), 17, { animate: true, duration: 0.6 });
-}
+setInterval(() => { if (trabajando && !idViajeActivo && window.ultimoSnapshotPedidos) renderizarListaPedidos(window.ultimoSnapshotPedidos); }, 1000);
 
 function renderizarListaPedidos(pedidos) {
-  var contenedor = document.getElementById('lista-pedidos');
-  if (!idViajeActivo && document.getElementById('checkTrabajo').checked) {
-    contenedor.innerHTML = ""; var ahora = Date.now() + serverTimeOffset;
-    for (var id in pedidos) {
-      if (pedidos[id].estado === 'esperando' && !viajesRechazados.includes(id)) {
-        var cli = pedidos[id].cliente, restMs = 300000 - (ahora - pedidos[id].timestamp);
-        if (restMs <= 0) continue;
-        var sTot = Math.floor(restMs / 1000), m = Math.floor(sTot / 60), s = sTot % 60;
-        var km = markerChofer ? (L.latLng(markerChofer.getLatLng()).distanceTo(L.latLng(cli.lat, cli.lon)) / 1000).toFixed(1) : "...";
-        contenedor.innerHTML += `
-          <div class="pedido-card" onmousedown="verDondeEstaElCliente(${cli.lat}, ${cli.lon}); dibujarRutaAlCliente(${cli.lat}, ${cli.lon});" onmouseup="soltarVistaCliente()" ontouchstart="verDondeEstaElCliente(${cli.lat}, ${cli.lon}); dibujarRutaAlCliente(${cli.lat}, ${cli.lon});" ontouchend="soltarVistaCliente()">
-            <div style="float: right;"><span class="reloj-tag">⏳ ${m}:${s < 10 ? '0' : ''}${s}</span><span class="distancia-tag">📍 ${km} km</span></div>
-            ${String(pedidos[id].cliente_uid || '').startsWith('tel_') ? '<div class="badge-confianza">✓ Número verificado</div><br>' : ''}
-            <b style="font-size: 17px; font-family: var(--font-display); font-weight: 700;">${escaparHtml(pedidos[id].nombre_cliente)}</b><br>
-            <div style="font-size: 11px; color: var(--lav); font-weight: bold; margin-top: 2px; margin-bottom: 5px;">
-              HISTORIAL: ${pedidos[id].cliente_historial || 0} VIAJES
-            </div>
-            <span style="color:var(--gold); font-size: 14px;">
-              ${'★'.repeat(Math.floor(pedidos[id].cliente_estrellas))}${'☆'.repeat(5 - Math.floor(pedidos[id].cliente_estrellas))}
-            </span>
-            <small style="color:var(--text-dim);"> (${pedidos[id].cliente_estrellas})</small>
-            <div class="tiempo-container" style="width:100%;height:6px;background:rgba(255,255,255,0.08);border-radius:3px;margin:10px 0;overflow:hidden;"><div class="barra-progreso" style="height:100%;background:#00ff00;width:${(restMs/300000)*100}%;"></div></div>
-            <div class="slider-aceptar-container">
-              <div class="slider-rastro-verde" id="rastro-${id}"></div>
-              <span class="slider-text">DESLIZA PARA ACEPTAR</span>
-              <input type="range" class="slider-input" min="0" max="100" value="0" onpointerdown="event.stopPropagation()" ontouchstart="event.stopPropagation(); window.tocandoSlider = true" ontouchend="window.tocandoSlider = false" oninput="document.getElementById('rastro-${id}').style.width=this.value+'%'" onchange="if(this.value>=95){ aceptarViaje('${id}') }else{ this.value=0; document.getElementById('rastro-${id}').style.width='0%' }">
-            </div>
-            <button class="btn-rechazar" onclick="viajesRechazados.push('${id}'); renderizarListaPedidos(window.ultimoSnapshotPedidos);">OCULTAR</button>
-          </div>`;
-      }
-    }
-    if (contenedor.innerHTML === "") contenedor.innerHTML = "Esperando solicitudes...";
+  var cont = $('lista-pedidos');
+  if (idViajeActivo || !trabajando) return;
+  var ahora = Date.now() + serverTimeOffset, html = '', n = 0;
+  for (var id in pedidos) {
+    var v = pedidos[id];
+    if (v.estado !== 'esperando' || viajesRechazados.includes(id) || !v.cliente) continue;
+    var restMs = TIEMPO_PEDIDO - (ahora - v.timestamp); if (restMs <= 0) continue;
+    n++;
+    var seg = Math.floor(restMs / 1000), frac = Math.max(0, Math.min(1, restMs / TIEMPO_PEDIDO));
+    var km = markerChofer ? (markerChofer.getLatLng().distanceTo(L.latLng(v.cliente.lat, v.cliente.lon)) / 1000).toFixed(1) : '…';
+    var est = parseFloat(v.cliente_estrellas || 5).toFixed(1);
+    var sel = seleccionado === id;
+    var verif = String(v.cliente_uid || '').startsWith('tel_');
+    var ref = String(v.referencia || '').trim();
+    html += `<div class="pedido${sel ? ' sel' : ''}" onclick="alternarRuta('${id}')">
+      <div class="fila">
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:22px; font-weight:700;">${escaparHtml(v.nombre_cliente || 'Cliente')}</div>
+          <div class="sub"><b style="color:var(--texto);">★ ${est}</b>  ·  ${v.cliente_historial || 0} viajes</div>
+          ${verif ? '<div class="verif">✓ Número verificado</div>' : ''}
+        </div>
+        <div style="text-align:right;"><div style="font-size:22px; font-weight:700;">${km} km</div><div class="sub" style="font-size:12px;">en línea recta</div></div>
+      </div>
+      <div class="fila" style="margin-top:14px; align-items:flex-start;">
+        <span style="width:10px; height:10px; border-radius:50%; background:var(--azul); margin:5px 10px 0 0; flex-shrink:0;"></span>
+        <div>
+          <div style="font-size:14px;">Punto de recogida</div>
+          ${ref ? `<div style="font-size:14px; font-weight:600;">“${escaparHtml(ref)}”</div>` : ''}
+          <div style="font-size:13px; font-weight:500; color:${sel ? 'var(--azul)' : 'var(--tenue)'};">${sel ? (infoRuta[id] || 'Calculando ruta…') : 'Toca para ver la ruta real'}</div>
+        </div>
+      </div>
+      <button class="aceptar" ${aceptando ? 'disabled' : ''} onclick="event.stopPropagation(); aceptarViaje('${id}')"><i style="width:${frac * 100}%"></i><span>${aceptando === id ? 'Aceptando…' : 'Aceptar  ·  ' + Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0')}</span></button>
+      <button class="link" onclick="event.stopPropagation(); viajesRechazados.push('${id}'); if (seleccionado === '${id}') { seleccionado = null; limpiarRuta(); } renderizarListaPedidos(window.ultimoSnapshotPedidos);">Omitir</button>
+    </div>`;
   }
+  $('titulo-panel').innerText = n ? (n === 1 ? '1 viaje disponible' : n + ' viajes disponibles') : 'Buscando viajes';
+  cont.innerHTML = html || '<div class="radar"><i></i><i></i><i></i><b></b></div><p class="sub" style="text-align:center; margin-bottom:6px;">Te avisaremos cuando alguien pida un taxi.</p>';
 }
 
+/* ===== RUTA (OSRM) ===== */
+function limpiarRuta() { if (lineaRuta) { map.removeLayer(lineaRuta); lineaRuta = null; } if (markerCliente && !idViajeActivo) { map.removeLayer(markerCliente); markerCliente = null; } }
+function trazarRuta(lat, lon, cb) {
+  if (!markerChofer) return;
+  var o = markerChofer.getLatLng();
+  fetch(`https://router.project-osrm.org/route/v1/driving/${o.lng},${o.lat};${lon},${lat}?overview=full&geometries=geojson`)
+    .then(r => r.json()).then(d => {
+      if (!d.routes || !d.routes.length) return;
+      if (lineaRuta) map.removeLayer(lineaRuta);
+      lineaRuta = L.polyline(d.routes[0].geometry.coordinates.map(c => [c[1], c[0]]), { color: '#276EF1', weight: 6, opacity: 0.9, lineJoin: 'round' }).addTo(map);
+      if (map.setBearing) map.setBearing(0);
+      map.fitBounds(lineaRuta.getBounds(), { padding: [60, 60] });
+      cb && cb(d.routes[0]);
+    }).catch(() => {});
+}
+function alternarRuta(id) {
+  if (seleccionado === id) { seleccionado = null; limpiarRuta(); sigueMapa = true; recentrar(); renderizarListaPedidos(window.ultimoSnapshotPedidos); return; }
+  var v = (window.ultimoSnapshotPedidos || {})[id]; if (!v || !v.cliente) return;
+  seleccionado = id; sigueMapa = false; vibrar(30);
+  if (markerCliente) map.removeLayer(markerCliente);
+  markerCliente = L.marker([v.cliente.lat, v.cliente.lon], { icon: iconoPasajero }).addTo(map);
+  trazarRuta(v.cliente.lat, v.cliente.lon, r => { infoRuta[id] = (r.distance / 1000).toFixed(1) + ' km por calle  ·  ~' + Math.max(1, Math.round(r.duration / 60)) + ' min'; renderizarListaPedidos(window.ultimoSnapshotPedidos); });
+  renderizarListaPedidos(window.ultimoSnapshotPedidos);
+}
+
+/* ===== ACEPTAR (transacción: solo un chofer gana el viaje) ===== */
 function aceptarViaje(id) {
-  if (!navigator.onLine) {
-    abrirModal(`<div class="modal-title" style="color:var(--red);">SIN CONEXIÓN</div><p>Verifica tu señal antes de aceptar el viaje.</p><button class="modal-btn btn-primario" onclick="location.reload()">REINTENTAR</button>`);
-    return;
-  }
-  if (window.navigator.vibrate) window.navigator.vibrate([50, 30, 50]);
-
-  let timeoutInternet = setTimeout(() => {
-    abrirModal(`<div class="modal-title" style="color:var(--gold);">SEÑAL DÉBIL</div><p>No se pudo confirmar el viaje. Revisa tu cobertura.</p><button class="modal-btn btn-primario" onclick="location.reload()">ENTENDIDO</button>`);
-  }, 15000);
-
-  // Transacción atómica: solo el primer chofer que llegue "gana" el viaje.
-  // Si el estado ya no es 'esperando' cuando Firebase procesa esto (otro chofer
-  // ya lo tomó), la transacción aborta sin tocar nada (return undefined).
-  database.ref('viajes/' + id).transaction((viajeActual) => {
-    if (viajeActual === null) {
-      // El viaje ya no existe (cliente canceló, u otro chofer ya lo finalizó)
-      return; // aborta, no crea nada
-    }
-    if (viajeActual.estado !== 'esperando') {
-      return; // ya lo tomó otro chofer, o cambió de estado — aborta
-    }
-    viajeActual.estado = 'en_curso';
-    viajeActual.chofer = {
-      nombre: localStorage.getItem("choferNombre"),
-      economico: localStorage.getItem("choferEco"),
-      lat: markerChofer.getLatLng().lat,
-      lon: markerChofer.getLatLng().lng
-    };
-    return viajeActual;
-  }, (error, committed, snapshot) => {
-    clearTimeout(timeoutInternet);
-
-    if (error) {
-      abrirModal(`<div class="modal-title" style="color:var(--red);">ERROR</div><p>${error.message}</p><button class="modal-btn btn-primario" onclick="cerrarModal()">CERRAR</button>`);
-      return;
-    }
-
-    if (!committed || !snapshot.exists()) {
-      // Otro chofer ya se ganó este viaje, o el cliente canceló justo antes.
-      viajesRechazados.push(id);
-      renderizarListaPedidos(window.ultimoSnapshotPedidos);
-      mostrarAviso("Ese viaje ya lo tomó otro chofer", "error");
-      if (window.navigator.vibrate) window.navigator.vibrate(120);
-      return;
-    }
-
-    // Confirmado: este chofer sí se ganó el viaje.
-    idViajeActivo = id;
+  if (!navigator.onLine) { mostrarAviso("Sin conexión: revisa tu señal antes de aceptar", "error"); return; }
+  if (!markerChofer) { mostrarAviso("Esperando tu ubicación GPS…", "error"); return; }
+  aceptando = id; vibrar([50, 30, 50]); renderizarListaPedidos(window.ultimoSnapshotPedidos);
+  var reloj = setTimeout(() => { aceptando = null; mostrarAviso("Señal débil: no se pudo confirmar el viaje", "error"); renderizarListaPedidos(window.ultimoSnapshotPedidos); }, 15000);
+  database.ref('viajes/' + id).transaction(v => {
+    if (v === null || v.estado !== 'esperando') return;
+    v.estado = 'en_curso';
+    v.chofer = { nombre: localStorage.getItem("choferNombre"), economico: localStorage.getItem("choferEco"), lat: markerChofer.getLatLng().lat, lon: markerChofer.getLatLng().lng, ts: Date.now() + serverTimeOffset };
+    return v;
+  }, (error, committed, snap) => {
+    clearTimeout(reloj); aceptando = null;
+    if (error) { mostrarAviso(error.message, "error"); renderizarListaPedidos(window.ultimoSnapshotPedidos); return; }
+    if (!committed || !snap.exists()) { viajesRechazados.push(id); mostrarAviso("Ese viaje ya lo tomó otro chofer", "error"); vibrar(120); renderizarListaPedidos(window.ultimoSnapshotPedidos); return; }
     localStorage.setItem("idViajeChoferActivo", id);
-    document.getElementById('app-body').classList.add('modo-enfocado');
     reconectarViajeChofer(id);
   });
 }
 
-function reconectarViajeChofer(id) { idViajeActivo = id; document.getElementById('app-body').classList.add('modo-enfocado'); database.ref('viajes/' + id + '/cliente').once('value', snap => { var p = snap.val(); if(p) dibujarInterfazYRuta(p.lat, p.lon, id); }); }
-
+/* ===== VIAJE ACTIVO ===== */
+var datosViaje = null;
+function reconectarViajeChofer(id) {
+  idViajeActivo = id; seleccionado = null; avisoLlegadaEnviado = false;
+  database.ref('viajes/' + id).once('value', s => {
+    var v = s.val();
+    if (!v || !v.cliente) { localStorage.removeItem("idViajeChoferActivo"); idViajeActivo = null; pintarEstado(); return; }
+    datosViaje = v;
+    if (!trabajando) { trabajando = true; localStorage.setItem("modoTrabajoActivo", true); iniciarGPS(); }
+    if (v.estado === 'chofer_llego') avisoLlegadaEnviado = true;
+    dibujarInterfazYRuta(v.cliente.lat, v.cliente.lon, id);
+  });
+  // si el cliente cancela, avisar
+  database.ref('viajes/' + id + '/estado').on('value', s => {
+    if (idViajeActivo !== id) return;
+    var e = s.val();
+    if (e === null || e === 'cancelado_por_cliente') {
+      database.ref('viajes/' + id + '/estado').off();
+      if (e === 'cancelado_por_cliente' || e === null) { avisarConVoz("el pasajero canceló el viaje."); mostrarAviso("El pasajero canceló el viaje", "error"); }
+      salirDeViaje();
+    }
+  });
+}
 function dibujarInterfazYRuta(lat, lon, id) {
-  document.getElementById('interfaz').innerHTML = `
-    <div class="panel-pedidos">
-      <h3 style="color:var(--lav); font-family: var(--font-display); font-weight:700;">VIAJE ACTIVO</h3>
-      <div class="contenedor-navegacion" style="display:flex;gap:10px;margin-bottom:10px;">
-        <button style="background:#33ccff;color:white;border:none;padding:13px;border-radius:12px;font-weight:800;width:50%;font-family:var(--font-display);" onclick="window.open('https://www.waze.com/ul?ll=${lat},${lon}&navigate=yes')">🚙 WAZE</button>
-        <button style="background:#4285F4;color:white;border:none;padding:13px;border-radius:12px;font-weight:800;width:50%;font-family:var(--font-display);" onclick="window.open('https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving')">📍 MAPS</button>
-      </div>
-      <div id="contacto-cliente" style="display:none;gap:10px;margin-bottom:10px;"></div>
-      <button class="btn-cancelar" onclick="terminarViaje('${id}')">FINALIZAR SERVICIO</button>
-    </div>`;
+  var v = datosViaje || {};
+  var ref = String(v.referencia || '').trim();
+  $('go').style.display = 'none';
+  $('interfaz').innerHTML = `
+    <div class="fila"><span id="punto-viaje" class="punto" style="background:var(--azul);"></span><span id="txt-recoger" class="sub" style="margin:0 0 0 8px; font-weight:500;">Recoger a</span></div>
+    <div style="font-size:24px; font-weight:700;">${escaparHtml(v.nombre_cliente || 'Cliente')}</div>
+    ${ref ? `<div style="font-size:15px; font-weight:500;">Referencia: ${escaparHtml(ref)}</div>` : ''}
+    <div id="dist-viaje" style="font-size:15px; font-weight:600; margin-top:4px;"></div>
+    <div id="contacto-cliente" class="dos" style="display:none;"></div>
+    <div class="dos" style="margin-top:6px;">
+      <button class="btn gris" onclick="window.open('https://waze.com/ul?ll=${lat},${lon}&navigate=yes')">Waze</button>
+      <button class="btn gris" onclick="window.open('https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving')">Google Maps</button>
+    </div>
+    <button class="btn verde" id="btn-llegue" onclick="yaLlegue()">Ya llegué</button>
+    <button class="btn" onclick="terminarViaje('${id}')">Finalizar servicio</button>`;
+  if (avisoLlegadaEnviado) pintarLlegue();
   database.ref('viajes/' + id + '/cliente_tel').once('value', s => {
     var tel = String(s.val() || '').replace(/\D/g, '').slice(-10);
-    var c = document.getElementById('contacto-cliente');
-    if (!c || tel.length !== 10) return;
-    c.innerHTML = `<button class="btn-tel" style="background:#276EF1;" onclick="location.href='tel:+52${tel}'">📞 LLAMAR</button>
-      <button class="btn-tel" style="background:#25D366;" onclick="window.open('https://wa.me/52${tel}')">💬 WHATSAPP</button>`;
+    var c = $('contacto-cliente'); if (!c || tel.length !== 10) return;
+    c.innerHTML = `<button class="btn azul" onclick="location.href='tel:+52${tel}'">Llamar</button><button class="btn wa" onclick="window.open('https://wa.me/52${tel}')">WhatsApp</button>`;
     c.style.display = 'flex';
   });
-
-  if(markerCliente) map.removeLayer(markerCliente);
-  markerCliente = L.marker([lat, lon], {icon: iconoPasajero}).addTo(map);
-
-  if(markerChofer) {
-    if (controlRuta) {
-      try { map.removeLayer(controlRuta); map.removeControl(controlRuta); } catch(e){}
-    }
-    fetch(`https://router.project-osrm.org/route/v1/driving/${markerChofer.getLatLng().lng},${markerChofer.getLatLng().lat};${lon},${lat}?overview=full&geometries=geojson`)
-      .then(res => res.json())
-      .then(data => {
-        if (data.routes && data.routes.length > 0) {
-          const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-          controlRuta = L.polyline(coords, {
-            color: 'white', weight: 10, opacity: 0.5
-          }).addTo(map);
-          L.polyline(coords, {
-            color: '#b39ddb', weight: 6, opacity: 1
-          }).addTo(map);
-          map.fitBounds(controlRuta.getBounds(), { padding: [50, 50] });
-        }
-      })
-      .catch(err => console.error("Error obteniendo ruta:", err));
-  }
+  if (markerCliente) map.removeLayer(markerCliente);
+  markerCliente = L.marker([lat, lon], { icon: iconoPasajero }).addTo(map);
+  sigueMapa = false;
+  trazarRuta(lat, lon);
+  if (markerChofer) pintarDistancia(markerChofer.getLatLng().distanceTo(markerCliente.getLatLng()));
+  ajustarControles();
+}
+function pintarDistancia(m) {
+  var el = $('dist-viaje'); if (!el || avisoLlegadaEnviado) return;
+  var km = m / 1000; el.innerText = km.toFixed(1) + ' km  ·  ~' + Math.max(1, Math.round(km / 25 * 60)) + ' min';
+}
+function pintarLlegue() {
+  if ($('punto-viaje')) $('punto-viaje').style.background = 'var(--verde)';
+  if ($('txt-recoger')) $('txt-recoger').innerText = 'Llegaste';
+  if ($('btn-llegue')) $('btn-llegue').style.display = 'none';
+  if ($('dist-viaje')) $('dist-viaje').innerText = '';
+}
+function yaLlegue() { avisoLlegadaEnviado = true; database.ref('viajes/' + idViajeActivo).update({ estado: 'chofer_llego' }); pintarLlegue(); vibrar(60); }
+function salirDeViaje() {
+  idViajeActivo = null; datosViaje = null; localStorage.removeItem("idViajeChoferActivo");
+  if (lineaRuta) { map.removeLayer(lineaRuta); lineaRuta = null; }
+  if (markerCliente) { map.removeLayer(markerCliente); markerCliente = null; }
+  $('interfaz').innerHTML = `<div id="panel-offline" style="display:none;"><p class="titulo">Estás fuera de línea</p><p class="sub">Toca GO para empezar a recibir viajes.</p></div>
+    <div id="panel-online"><div class="fila" style="margin-bottom:4px;"><p class="titulo" style="flex:1;" id="titulo-panel">Buscando viajes</p>
+    <button class="link" style="margin:0; padding:8px 0; color:var(--rojo); font-weight:600;" onclick="desconectar()">Desconectarse</button></div><div id="lista-pedidos"></div></div>`;
+  sigueMapa = true; recentrar(); pintarEstado(); if (trabajando) escucharPedidos();
 }
 
+/* ===== FINALIZAR Y CALIFICAR AL PASAJERO ===== */
+var BUENAS = [["puntual","Puntual"],["buen_trato","Buen trato"],["en_el_punto","Estaba en el punto"]];
+var MALAS = [["tardo_en_salir","Tardó en salir"],["mal_trato","Mal trato"],["referencia_incorrecta","Referencia incorrecta"]];
+var calif = 5, marcadas = {};
 function terminarViaje(id) {
-  if (controlRuta) {
-    try { map.removeLayer(controlRuta); map.removeControl(controlRuta); } catch(e){}
-    controlRuta = null;
-  }
-  abrirModal(`
-    <div class="modal-title" style="font-weight: 800; letter-spacing: 0.02em;">FINALIZAR SERVICIO</div>
-    <p style="margin-top: 10px;">Califica al pasajero</p>
-    <div style="font-size: 45px; margin: 20px 0; user-select: none;">
-      <span id="s1" onclick="setSt(1)" style="color:var(--gold); cursor:pointer;">★</span>
-      <span id="s2" onclick="setSt(2)" style="color:var(--gold); cursor:pointer;">★</span>
-      <span id="s3" onclick="setSt(3)" style="color:var(--gold); cursor:pointer;">★</span>
-      <span id="s4" onclick="setSt(4)" style="color:var(--gold); cursor:pointer;">★</span>
-      <span id="s5" onclick="setSt(5)" style="color:var(--gold); cursor:pointer;">★</span>
-    </div>
-    <button class="modal-btn btn-primario" style="margin-top: 10px; width: 100%;" onclick="confFin('${id}')">GUARDAR Y FINALIZAR</button>
-  `);
+  var nombre = (datosViaje && datosViaje.nombre_cliente) || 'el pasajero';
+  abrirModal(`<div class="modal-title">Servicio terminado</div><p>Califica a ${escaparHtml(nombre)}</p>
+    <div class="estrellas" id="estrellas">${[1,2,3,4,5].map(n => `<span data-n="${n}" onclick="setSt(${n})">★</span>`).join('')}</div>
+    <div class="sub" id="pregunta"></div><div class="chips" id="chips"></div>
+    <button class="modal-btn btn-primario" id="btn-fin" style="margin-top:18px;" onclick="confFin('${id}')">Enviar y finalizar</button>
+    <button class="modal-btn" onclick="cerrarModal()">Volver al viaje</button>`);
+  setSt(5);
 }
-
-var calif = 5;
-function setSt(n) { calif = n; for(let i=1; i<=5; i++) document.getElementById('s'+i).style.color = i<=n ? '#ffca28' : '#4a4756'; }
-
+function setSt(n) {
+  calif = n; marcadas = {};
+  document.querySelectorAll('#estrellas span').forEach(s => s.classList.toggle('on', parseInt(s.dataset.n) <= n));
+  var lista = n <= 3 ? MALAS : BUENAS;
+  $('pregunta').innerText = n <= 3 ? '¿Qué pasó?' : '¿Qué destacó?';
+  $('chips').innerHTML = lista.map(e => `<button class="chip" data-id="${e[0]}" onclick="marcar(this)">${e[1]}</button>`).join('');
+}
+function marcar(el) { var id = el.dataset.id; if (marcadas[id]) { delete marcadas[id]; el.classList.remove('sel'); } else { marcadas[id] = true; el.classList.add('sel'); } }
 function confFin(id) {
+  var b = $('btn-fin'); b.disabled = true; b.innerText = 'Enviando…';
+  database.ref('viajes/' + id + '/estado').off();
   database.ref('viajes/' + id).once('value', snap => {
-    let d = snap.val();
+    var d = snap.val();
     if (d && d.cliente_uid) {
+      Object.keys(marcadas).forEach(t => database.ref('usuarios/' + d.cliente_uid + '/etiquetas/' + t).set(firebase.database.ServerValue.increment(1)));
       database.ref('usuarios/' + d.cliente_uid + '/perfil').transaction(p => {
-        if (!p) {
-          return {
-            total_viajes: 1,
-            puntos_acumulados: calif,
-            estrellas: parseFloat(calif).toFixed(1)
-          };
-        }
-        p.total_viajes++;
-        p.puntos_acumulados += calif;
-        p.estrellas = (p.puntos_acumulados / p.total_viajes).toFixed(1);
-        return p;
+        if (!p) return { total_viajes: 1, puntos_acumulados: calif, estrellas: calif.toFixed(1), nombre: d.nombre_cliente || '' };
+        p.total_viajes = (p.total_viajes || 0) + 1; p.puntos_acumulados = (p.puntos_acumulados || 0) + calif;
+        p.estrellas = (p.puntos_acumulados / p.total_viajes).toFixed(1); if (d.nombre_cliente) p.nombre = d.nombre_cliente; return p;
       });
     }
-    localStorage.removeItem("idViajeChoferActivo");
-    database.ref('viajes/' + id).remove().then(() => location.reload());
+    database.ref('viajes/' + id).remove().then(() => { cerrarModal(); sumarHoy(); salirDeViaje(); mostrarAviso("Servicio finalizado"); });
   });
 }
 
-/* ===== UTILIDADES ===== */
-function escaparHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-
-/* ===== MI FOTO (revisada por el administrador) ===== */
+/* ===== MI FOTO ===== */
 var API_FOTO = 'https://taxi.warclibmusic.cc.cd/api/foto/';
 var fotoImg = null, fotoEscala = 1, fotoDx = 0, fotoDy = 0, FOTO_V = 260;
 var fotoPunteros = {}, fotoDistIni = 0, fotoEscalaIni = 1;
@@ -777,20 +575,21 @@ function escucharMiFoto() {
 
 function abrirMiFoto() {
   if (!ecoActual()) return;
+  if ($('menu').classList.contains('abierto')) toggleSidebar();
   fotoImg = null;
-  abrirModal(`<div class="modal-title">MI FOTO</div>
+  abrirModal(`<div class="modal-title">Mi foto</div>
     <p style="font-size:13px;color:var(--text-dim);">Los pasajeros verán tu foto cuando aceptes su viaje. Que se vea tu cara de frente y con buena luz. El administrador la revisa antes de publicarla.</p>
     <div id="foto-zona" style="display:none;">
       <div class="foto-editor"><canvas id="foto-canvas" width="520" height="520"></canvas></div>
       <p style="font-size:12px;color:var(--text-dim);margin:4px 0;">Pellizca o usa la barra para acercar · arrastra para acomodar</p>
       <input type="range" id="foto-zoom" min="100" max="500" value="100" style="width:100%;" oninput="fotoEscala=this.value/100; limitarFoto(); dibujarFoto();">
-      <button class="modal-btn btn-primario" id="btn-enviar-foto" onclick="enviarMiFoto()">ENVIAR PARA REVISIÓN</button>
+      <button class="modal-btn btn-primario" id="btn-enviar-foto" onclick="enviarMiFoto()">Enviar para revisión</button>
     </div>
     <input type="file" id="foto-camara" accept="image/*" capture="user" style="display:none;" onchange="cargarMiFoto(this.files[0])">
     <input type="file" id="foto-galeria" accept="image/*" style="display:none;" onchange="cargarMiFoto(this.files[0])">
-    <button class="modal-btn btn-primario" onclick="document.getElementById('foto-camara').click()">📷 TOMAR FOTO</button>
-    <button class="modal-btn" style="margin-top:8px;" onclick="document.getElementById('foto-galeria').click()">🖼️ ELEGIR DE LA GALERÍA</button>
-    <button class="modal-btn" style="margin-top:8px;" onclick="cerrarModal()">CERRAR</button>`);
+    <button class="modal-btn btn-primario" onclick="document.getElementById('foto-camara').click()">Tomar foto</button>
+    <button class="modal-btn" style="margin-top:8px;" onclick="document.getElementById('foto-galeria').click()">Elegir de la galería</button>
+    <button class="modal-btn" style="margin-top:8px;" onclick="cerrarModal()">Cerrar</button>`);
 }
 
 function cargarMiFoto(archivo) {
@@ -852,18 +651,73 @@ function enviarMiFoto() {
   var cx = fotoImg.naturalWidth / 2 - fotoDx / f, cy = fotoImg.naturalHeight / 2 - fotoDy / f;
   var out = document.createElement('canvas'); out.width = 720; out.height = 720;
   out.getContext('2d').drawImage(fotoImg, cx - medio, cy - medio, medio * 2, medio * 2, 0, 0, 720, 720);
-  var b = document.getElementById('btn-enviar-foto'); b.disabled = true; b.innerText = 'ENVIANDO…';
+  var b = document.getElementById('btn-enviar-foto'); b.disabled = true; b.innerText = 'Enviando…';
   out.toBlob(async blob => {
     try {
       var r = await fetch(API_FOTO + 'subir?eco=' + encodeURIComponent(ecoActual()), { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
       var j = {}; try { j = await r.json(); } catch (e) {}
       if (r.ok) { cerrarModal(); mostrarAviso("Foto enviada, queda en revisión", "ok"); }
-      else { b.disabled = false; b.innerText = 'ENVIAR PARA REVISIÓN'; mostrarAviso(j.error || "No se pudo enviar", "error"); }
-    } catch (e) { b.disabled = false; b.innerText = 'ENVIAR PARA REVISIÓN'; mostrarAviso("Sin conexión, intenta de nuevo", "error"); }
+      else { b.disabled = false; b.innerText = 'Enviar para revisión'; mostrarAviso(j.error || "No se pudo enviar", "error"); }
+    } catch (e) { b.disabled = false; b.innerText = 'Enviar para revisión'; mostrarAviso("Sin conexión, intenta de nuevo", "error"); }
   }, 'image/jpeg', 0.85);
 }
 
 escucharMiFoto();
+
+
+/* ===== AVISOS PUSH ===== */
+var API_PUSH = 'https://taxi.warclibmusic.cc.cd/api/push/';
+var regSW = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { regSW = r; }).catch(() => {});
+
+function base64AUint8(b64) {
+  var p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, c => c.charCodeAt(0));
+}
+function esIphone() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
+function instalada() { return window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; }
+
+function prepararPush(eco) {
+  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    if (esIphone() && !instalada()) mostrarAviso("Para recibir avisos: Compartir → Agregar a inicio, y abre Otimac desde ahí", "error");
+    return;
+  }
+  // El permiso se pide aquí, en el mismo toque del interruptor (iPhone lo exige así)
+  Notification.requestPermission().then(perm => {
+    if (perm !== 'granted') { mostrarAviso("Sin permiso de notificaciones: no te llegarán avisos con la pantalla apagada", "error"); return; }
+    return suscribirPush(eco);
+  }).catch(() => {});
+}
+
+async function suscribirPush(eco) {
+  try {
+    var reg = regSW || await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      var r = await fetch(API_PUSH + 'clave'); var j = await r.json();
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64AUint8(j.clave) });
+    }
+    var res = await fetch(API_PUSH + 'suscribir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eco: eco, sub: sub.toJSON() }) });
+    if (res.ok) mostrarAviso("Avisos de viajes activados 🔔", "ok");
+  } catch (e) { console.log('push', e); }
+}
+
+async function quitarPush() {
+  try {
+    var reg = regSW || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
+    var sub = reg && await reg.pushManager.getSubscription();
+    if (sub) {
+      await fetch(API_PUSH + 'baja', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+      await sub.unsubscribe();
+    }
+  } catch (e) {}
+}
+
+// Si ya estaba trabajando y con permiso, renovar la suscripción al abrir
+if (localStorage.getItem("modoTrabajoActivo") === "true" && 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem("choferEco")) {
+  suscribirPush(localStorage.getItem("choferEco"));
+}
+
 </script>
 </body>
 </html>
