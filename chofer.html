@@ -403,7 +403,7 @@ function limpiarRuta() { if (lineaRuta) { map.removeLayer(lineaRuta); lineaRuta 
 function trazarRuta(lat, lon, cb) {
   if (!markerChofer) return;
   var o = markerChofer.getLatLng();
-  fetch(`https://router.project-osrm.org/route/v1/driving/${o.lng},${o.lat};${lon},${lat}?overview=full&geometries=geojson`)
+  fetch(`https://rutas.warclibmusic.cc.cd/route/v1/driving/${o.lng},${o.lat};${lon},${lat}?overview=full&geometries=geojson`)
     .then(r => r.json()).then(d => {
       if (!d.routes || !d.routes.length) return;
       if (lineaRuta) map.removeLayer(lineaRuta);
